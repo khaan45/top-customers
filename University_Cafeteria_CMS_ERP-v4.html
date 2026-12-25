@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>University Cafeteria & Snack Bar — CMS & ERP</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #14161c;
+    --panel-2: #1b1e26;
+    --gold: #d4af37;
+    --gold-soft: #f0d77a;
+    --gold-dim: rgba(212, 175, 55, 0.16);
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --border: rgba(212, 175, 55, 0.22);
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+  }
+  /* Sidebar */
+  aside {
+    width: 245px;
+    background: #090a0d;
+    border-right: 1px solid var(--border);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .brand {
+    padding: 10px 12px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .brand-title {
+    color: var(--gold);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.6px;
+  }
+  .brand-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .nav-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-btn:hover { color: var(--text); background: var(--panel); }
+  .nav-btn.active {
+    color: var(--gold-soft);
+    background: var(--gold-dim);
+    border-color: var(--border);
+  }
+  .side-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Main */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--gold-soft);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  select, input, textarea {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .btn {
+    background: var(--gold);
+    color: #111;
+    border: none;
+    border-radius: 7px;
+    padding: 8px 13px;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--gold-soft); }
+  .btn-ghost {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-sm { padding: 5px 9px; font-size: 11.5px; }
+
+  .content { padding: 20px; display: none; }
+  .content.active { display: block; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .kpi-label { color: var(--muted); font-size: 12px; }
+  .kpi-val { color: var(--gold-soft); font-size: 22px; font-weight: 800; margin-top: 6px; }
+  .kpi-sub { color: var(--muted); font-size: 11px; margin-top: 4px; }
+
+  h2 { margin: 0 0 12px; font-size: 17px; color: var(--gold); }
+  h3 { margin: 0 0 10px; font-size: 14px; color: var(--gold-soft); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+  th { color: var(--gold); font-weight: 700; background: rgba(212,175,55,0.07); }
+
+  .badge { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .b-ok { background: rgba(34,197,94,0.18); color: #86efac; }
+  .b-warn { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .b-bad { background: rgba(239,68,68,0.2); color: #fca5a5; }
+
+  /* POS Layout */
+  .pos-wrap { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; }
+  @media (max-width: 960px) { .pos-wrap { grid-template-columns: 1fr; } aside { display: none; } }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .prod-card {
+    background: var(--panel-2);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .prod-card:hover { border-color: var(--gold); }
+  .prod-name { font-weight: 700; font-size: 13px; }
+  .prod-dept { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .prod-price { color: var(--gold-soft); font-weight: 800; font-size: 13.5px; margin-top: 8px; }
+
+  .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 12.5px; }
+  .row-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    background: var(--gold);
+    color: #111;
+    font-weight: 700;
+    padding: 10px 16px;
+    border-radius: 9px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    display: none;
+    z-index: 99;
+  }
+  .receipt-box {
+    background: #0c0d10;
+    border: 1px dashed var(--gold);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    white-space: pre-wrap;
+    margin-top: 10px;
+  }
+  .bar-row { margin-bottom: 8px; }
+  .bar-bg { background: rgba(255,255,255,0.08); height: 10px; border-radius: 999px; overflow: hidden; }
+  .bar-fill { background: var(--gold); height: 100%; }
+
+  /* Start Setup Wizard */
+  .setup-banner {
+    background: linear-gradient(135deg, rgba(212,175,55,0.16), rgba(20,22,28,0.95));
+    border: 1px solid var(--gold);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .step-pill {
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 9px;
+    padding: 9px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: left;
+  }
+  .step-pill.active {
+    border-color: var(--gold);
+    color: var(--gold-soft);
+    background: var(--gold-dim);
+  }
+  .step-pill.done {
+    border-color: rgba(34,197,94,0.45);
+    color: #86efac;
+  }
+  .setup-panel { display: none; }
+  .setup-panel.active { display: block; }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .field label {
+    display: block;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+  .field input, .field select { width: 100%; }
+  .check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+  .check-item {
+    background: var(--panel-2);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .check-item input { width: auto; }
+  .wizard-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Danger Confirmation Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--panel);
+    border: 1px solid var(--red);
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 440px;
+    width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+  }
+  .modal-title { color: #fca5a5; font-size: 16px; font-weight: 800; margin: 0 0 8px; }
+  .modal-body { color: var(--text); font-size: 13px; line-height: 1.55; margin-bottom: 14px; }
+  .danger-zone {
+    border: 1px solid rgba(239,68,68,0.45);
+    background: rgba(239,68,68,0.08);
+    border-radius: 10px;
+    padding: 14px;
+    margin-top: 14px;
+  }
+
+  /* ZAAD Gmail Reconciliation */
+  .reconcile-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-bottom: 18px; }
+  @media (max-width: 960px) { .reconcile-grid { grid-template-columns: 1fr; } }
+  .match-ok { color: #86efac; font-weight: 700; }
+  .match-dup { color: #fca5a5; font-weight: 700; }
+  .match-pend { color: #fcd34d; font-weight: 700; }
+  .code-box {
+    background: #0c0d10;
+    border: 1px solid rgba(212,175,55,0.28);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #e5e7eb;
+    white-space: pre-wrap;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <div class="brand-title">UNI CAFETERIA CMS</div>
+    <div class="brand-sub">Black & Gold ERP • v4.0</div>
+  </div>
+  <button class="nav-btn active" data-tab="setup">Start Setup <span class="badge b-warn" id="setupSideBadge">SETUP</span></button>
+  <button class="nav-btn" data-tab="dashboard">Dashboard</button>
+  <button class="nav-btn" data-tab="pos">POS & Sales</button>
+  <button class="nav-btn" data-tab="accounting">Accounting & GL</button>
+  <button class="nav-btn" data-tab="zaad">ZAAD Gmail Sync <span class="badge b-warn" id="zaadSideBadge">0</span></button>
+  <button class="nav-btn" data-tab="inventory">Inventory & Recipes</button>
+  <button class="nav-btn" data-tab="purchasing">Purchasing & AP</button>
+  <button class="nav-btn" data-tab="hr">HR & Payroll</button>
+  <button class="nav-btn" data-tab="reports">Reports & BI</button>
+  <button class="nav-btn" data-tab="advanced">Security & Ops</button>
+  <div class="side-footer">
+    Auto-saved to LocalStorage.<br/>
+    Departments: Kitchen, Sharaabka, Maqaaxida, Dukaanka.
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div class="header-left">
+      <span class="pill" id="branchPill">Branch: Main Campus</span>
+      <select id="branchSelect" onchange="state.branch=this.value; renderAll();">
+        <option value="Main Campus">Main Campus</option>
+        <option value="Snack Bar Annex">Snack Bar Annex</option>
+        <option value="Library Kiosk">Library Kiosk</option>
+      </select>
+      <select id="currencySelect" onchange="state.currency=this.value; renderAll();">
+        <option value="SLSH">SL.sh (1 USD = 9,500)</option>
+        <option value="USD">USD ($)</option>
+      </select>
+      <select id="roleSelect" onchange="state.role=this.value; renderZaadSync();
+  applyPermissions(); toast('Role: '+this.value);">
+        <option value="Admin">Role: Admin</option>
+        <option value="Accountant">Role: Accountant</option>
+        <option value="Cashier">Role: Cashier</option>
+        <option value="Storekeeper">Role: Storekeeper</option>
+      </select>
+    </div>
+    <div class="header-left">
+      <button class="btn btn-sm btn-ghost" onclick="openTab('setup')">Start Setup</button>
+      <button class="btn btn-sm btn-ghost" onclick="exportBackupJSON()">Backup JSON</button>
+      <button class="btn btn-sm btn-ghost" onclick="exportSalesCSV()">Export CSV</button>
+      <button class="btn btn-sm btn-danger" onclick="openRemoveDataModal()">Remove All Data</button>
+    </div>
+  </header>
+
+  <!-- START SETUP WIZARD -->
+  <section id="tab-setup" class="content active">
+    <h2>Start Setup — Guided System Onboarding</h2>
+
+    <div class="setup-banner">
+      <div>
+        <div style="font-weight:800;color:var(--gold-soft);font-size:14px;" id="setupStatusTitle">Setup Status: Ready to Configure</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;" id="setupStatusSub">
+          Configure business identity, FX & payment channels, departments, opening balances, menu/inventory, and staff before going live.
+        </div>
+      </div>
+      <div class="row-form" style="margin:0;">
+        <button class="btn btn-sm btn-ghost" onclick="startFreshBlankSetup()">Blank Live Start (Zero Demo Data)</button>
+        <button class="btn btn-sm" onclick="finishSetupAndGoPOS()">Complete Setup & Open POS</button>
+      </div>
+    </div>
+
+    <div class="stepper" id="setupStepper">
+      <button class="step-pill active" data-step="1" onclick="setSetupStep(1)">1. Business & Branches</button>
+      <button class="step-pill" data-step="2" onclick="setSetupStep(2)">2. Currency & Wallets</button>
+      <button class="step-pill" data-step="3" onclick="setSetupStep(3)">3. Departments & Shifts</button>
+      <button class="step-pill" data-step="4" onclick="setSetupStep(4)">4. Opening Balances</button>
+      <button class="step-pill" data-step="5" onclick="setSetupStep(5)">5. Menu & Stock Seed</button>
+      <button class="step-pill" data-step="6" onclick="setSetupStep(6)">6. Staff & Go-Live</button>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="card setup-panel active" id="setup-step-1">
+      <h3>Step 1: Business Identity & Branches</h3>
+      <div class="form-grid">
+        <div class="field"><label>Business Name</label><input id="cfgBizName" placeholder="University Cafeteria & Snack Bar" /></div>
+        <div class="field"><label>City / Location</label><input id="cfgCity" placeholder="Burao, Somaliland" /></div>
+        <div class="field"><label>Active Branch</label>
+          <select id="cfgBranch">
+            <option value="Main Campus">Main Campus</option>
+            <option value="Snack Bar Annex">Snack Bar Annex</option>
+            <option value="Library Kiosk">Library Kiosk</option>
+          </select>
+        </div>
+        <div class="field"><label>Receipt Footer / Contact</label><input id="cfgContact" placeholder="ZAAD/eDahab Desk • Campus Gate 1" /></div>
+      </div>
+      <div class="wizard-footer">
+        <span class="badge b-warn">Step 1 of 6</span>
+        <div>
+          <button class="btn btn-ghost" onclick="saveSetupStep(1, false)">Save Step</button>
+          <button class="btn" onclick="saveSetupStep(1, true)">Save & Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="card setup-panel" id="setup-step-2">
+      <h3>Step 2: Dual Currency & Payment Channels</h3>
+      <div class="form-grid">
+        <div class="field"><label>Default Display Currency</label>
+          <select id="cfgCurrency">
+            <option value="SLSH">SL.sh (Somaliland Shilling)</option>
+            <option value="USD">USD ($)</option>
+          </select>
+        </div>
+        <div class="field"><label>FX Rate (SL.sh per 1 USD)</label><input id="cfgFx" type="number" min="1" step="1" /></div>
+        <div class="field"><label>ZAAD Merchant / Number</label><input id="cfgZaad" placeholder="e.g. 063-4000000" /></div>
+        <div class="field"><label>eDahab Merchant / Number</label><input id="cfgEdahab" placeholder="e.g. 065-4000000" /></div>
+      </div>
+      <div class="wizard-footer">
+        <button class="btn btn-ghost" onclick="setSetupStep(1)">Back</button>
+        <div>
+          <button class="btn btn-ghost" onclick="saveSetupStep(2, false)">Save Step</button>
+          <button class="btn" onclick="saveSetupStep(2, true)">Save & Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="card setup-panel" id="setup-step-3">
+      <h3>Step 3: Departments & Operational Controls</h3>
+      <div class="check-list">
+        <label class="check-item"><input type="checkbox" id="deptKITCHEN" checked /> KITCHEN (Hot Meals & Batch)</label>
+        <label class="check-item"><input type="checkbox" id="deptSHARAABKA" checked /> SHARAABKA (Tea, Juice & Drinks)</label>
+        <label class="check-item"><input type="checkbox" id="deptMAQAAXIDA" checked /> MAQAAXIDA (Snacks & Pastry)</label>
+        <label class="check-item"><input type="checkbox" id="deptDUKAANKA" checked /> DUKAANKA (Bottled & Retail)</label>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Opening Shift Label</label><input id="cfgShift" placeholder="Morning Shift (06:30 - 14:00)" /></div>
+        <div class="field"><label>Default Max Cashier Discount (%)</label><input id="cfgMaxDisc" type="number" min="0" max="100" /></div>
+      </div>
+      <div class="wizard-footer">
+        <button class="btn btn-ghost" onclick="setSetupStep(2)">Back</button>
+        <div>
+          <button class="btn btn-ghost" onclick="saveSetupStep(3, false)">Save Step</button>
+          <button class="btn" onclick="saveSetupStep(3, true)">Save & Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="card setup-panel" id="setup-step-4">
+      <h3>Step 4: Opening Balances (Posts Opening Journal Entry)</h3>
+      <div class="form-grid">
+        <div class="field"><label>Opening Cash on Hand (SL.sh)</label><input id="openCash" type="number" min="0" /></div>
+        <div class="field"><label>Opening ZAAD Wallet (SL.sh)</label><input id="openZaad" type="number" min="0" /></div>
+        <div class="field"><label>Opening eDahab / Bank (SL.sh)</label><input id="openBank" type="number" min="0" /></div>
+        <div class="field"><label>Opening Accounts Payable (SL.sh)</label><input id="openAP" type="number" min="0" /></div>
+      </div>
+      <div class="wizard-footer">
+        <button class="btn btn-ghost" onclick="setSetupStep(3)">Back</button>
+        <div>
+          <button class="btn btn-ghost" onclick="saveSetupStep(4, false)">Post Opening Balances</button>
+          <button class="btn" onclick="saveSetupStep(4, true)">Post & Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="card setup-panel" id="setup-step-5">
+      <h3>Step 5: Quick Menu Item & Inventory Seed</h3>
+      <div class="form-grid">
+        <div class="field"><label>Add Menu Item Name</label><input id="seedMenuName" placeholder="e.g. Qaxwo & Xawaash" /></div>
+        <div class="field"><label>Barcode</label><input id="seedMenuCode" placeholder="e.g. 1007" /></div>
+        <div class="field"><label>Department</label>
+          <select id="seedMenuDept">
+            <option value="SHARAABKA">SHARAABKA</option>
+            <option value="KITCHEN">KITCHEN</option>
+            <option value="MAQAAXIDA">MAQAAXIDA</option>
+            <option value="DUKAANKA">DUKAANKA</option>
+          </select>
+        </div>
+        <div class="field"><label>Selling Price (SL.sh)</label><input id="seedMenuPrice" type="number" min="0" placeholder="10000" /></div>
+      </div>
+      <button class="btn btn-sm btn-ghost" onclick="addSetupMenuItem()">+ Add Item to POS Menu</button>
+      <div class="wizard-footer">
+        <button class="btn btn-ghost" onclick="setSetupStep(4)">Back</button>
+        <div>
+          <button class="btn btn-ghost" onclick="saveSetupStep(5, false)">Save Step</button>
+          <button class="btn" onclick="saveSetupStep(5, true)">Save & Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 6 -->
+    <div class="card setup-panel" id="setup-step-6">
+      <h3>Step 6: Initial Cashier / Admin Account & Readiness Checklist</h3>
+      <div class="form-grid">
+        <div class="field"><label>Primary Admin / Manager Name</label><input id="cfgAdminName" placeholder="Mukhtar Osman" /></div>
+        <div class="field"><label>Starting Role</label>
+          <select id="cfgRole">
+            <option value="Admin">Admin</option>
+            <option value="Accountant">Accountant</option>
+            <option value="Cashier">Cashier</option>
+            <option value="Storekeeper">Storekeeper</option>
+          </select>
+        </div>
+      </div>
+      <div id="setupChecklist" style="font-size:13px;line-height:1.8;"></div>
+      <div class="wizard-footer">
+        <button class="btn btn-ghost" onclick="setSetupStep(5)">Back</button>
+        <button class="btn" onclick="finishSetupAndGoPOS()">Finish Setup & Go Live</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="tab-dashboard" class="content">
+    <h2>Executive Dashboard</h2>
+    <div class="grid-4" id="kpiCards"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Sales by Department</h3>
+        <div id="deptBars"></div>
+      </div>
+      <div class="card">
+        <h3>Alerts & Approval Queue</h3>
+        <div id="alertList"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Recent Audit Trail</h3>
+      <table>
+        <thead><tr><th>Time</th><th>User/Role</th><th>Module</th><th>Action</th></tr></thead>
+        <tbody id="auditTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- POS -->
+  <section id="tab-pos" class="content">
+    <h2>Fast Touchscreen POS & Sales</h2>
+    <div class="pos-wrap">
+      <div class="card">
+        <div class="row-form">
+          <input id="barcodeInput" placeholder="Scan / type barcode (e.g. 1001) & Enter" onkeydown="if(event.key==='Enter') scanBarcode()" style="flex:1;min-width:200px;" />
+          <select id="deptFilter" onchange="renderPOS()">
+            <option value="ALL">All Departments</option>
+            <option value="KITCHEN">KITCHEN</option>
+            <option value="SHARAABKA">SHARAABKA</option>
+            <option value="MAQAAXIDA">MAQAAXIDA</option>
+            <option value="DUKAANKA">DUKAANKA</option>
+          </select>
+        </div>
+        <div class="menu-grid" id="posMenu"></div>
+      </div>
+
+      <div class="card">
+        <h3>Current Order & Checkout</h3>
+        <div class="row-form">
+          <input id="custName" placeholder="Customer (optional / credit)" style="flex:1;" />
+          <select id="payMethod">
+            <option value="ZAAD">ZAAD</option>
+            <option value="Cash">Cash</option>
+            <option value="eDahab">eDahab</option>
+            <option value="Bank">Bank</option>
+            <option value="Credit (AR)">Credit (AR)</option>
+            <option value="ZAAD Pending">ZAAD Pending (Gmail Match)</option>
+          </select>
+        </div>
+        <div id="cartItems"></div>
+        <div class="row-form" style="margin-top:10px;">
+          <input id="discountPct" type="number" min="0" max="100" value="0" placeholder="Discount %" style="width:110px;" oninput="renderCart()" />
+          <button class="btn" style="flex:1;" onclick="checkoutSale()">Complete Sale</button>
+        </div>
+        <div class="row-form">
+          <button class="btn btn-sm btn-ghost" onclick="closeDailySales()">Daily Sales Closing (Z-Report)</button>
+          <button class="btn btn-sm btn-ghost" onclick="refundLastSale()">Refund Last Sale</button>
+        </div>
+        <div class="receipt-box" id="receiptBox">Receipt / KDS ticket will appear here after checkout.</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h3>Sales & Invoices Log</h3>
+      <table>
+        <thead><tr><th>Invoice</th><th>Time</th><th>Dept</th><th>Payment</th><th>Total</th><th>Status</th><th>WhatsApp</th></tr></thead>
+        <tbody id="salesLog"></tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <!-- ZAAD GMAIL SYNC -->
+  <section id="tab-zaad" class="content">
+    <h2>ZAAD Gmail Reconciliation & Auto-Match</h2>
+    <div class="reconcile-grid">
+      <div class="card">
+        <h3>1. Paste / Import Forwarded ZAAD Emails</h3>
+        <div class="row-form">
+          <input id="zaadGmailLabel" placeholder="Gmail Label (e.g. POS/ZAAD)" style="width:160px;" />
+          <input id="zaadAppsScriptUrl" placeholder="Apps Script Web App URL (optional)" style="flex:1;min-width:200px;" />
+          <button class="btn btn-sm btn-ghost" onclick="saveZaadConfig()">Save Config</button>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>Paste forwarded ZAAD/eDahab email text (one or more lines)</label>
+          <textarea id="zaadPasteInput" rows="5" style="width:100%;" placeholder="[-ZAAD-] You have received SL.sh 35,000 from 0634112233 Ref: TX99812&#10;[-ZAAD-] Received SL.sh 8,000 from 0634556677 Ref: TX99813"></textarea>
+        </div>
+        <div class="row-form" style="margin:0;">
+          <button class="btn btn-sm" onclick="parsePastedZaadEmails()">Parse & Queue Emails</button>
+          <button class="btn btn-sm btn-ghost" onclick="fetchZaadAppsScript()">Fetch Apps Script Feed</button>
+          <button class="btn btn-sm btn-ghost" onclick="autoMatchZaadPayments()">Auto-Match Pending Invoices</button>
+          <button class="btn btn-sm btn-ghost" onclick="exportZaadReconCSV()">Export Recon CSV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Google Apps Script Starter (Gmail → JSON)</h3>
+        <div class="code-box" id="appsScriptCode">function doGet() {
+  const threads = GmailApp.search('label:POS/ZAAD newer_than:2d');
+  const payments = threads.map(th => {
+    const m = th.getMessages().pop();
+    const body = m.getPlainBody().replace(/\s+/g, ' ').trim();
+    const amt = (body.match(/(?:SL\.?sh|USD|\$)\\s?([\d,]+(?:\.\d+)?)/i) || [])[1] || '';
+    const tx = (body.match(/(?:Ref|TX|ID)[:\s#-]*([A-Z0-9-]+)/i) || [])[1] || m.getId();
+    const phone = (body.match(/(?:252|06\d)\d{6,7}/) || [])[0] || '';
+    return { id: m.getId(), txId: tx, amountSLSH: Number(amt.replace(/,/g,'')), phone, raw: body };
+  });
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, payments }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</div>
+        <div class="row-form" style="margin-top:8px;">
+          <button class="btn btn-sm btn-ghost" onclick="copyAppsScript()">Copy Apps Script</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Incoming ZAAD Queue & Duplicate TX ID Guard</h3>
+      <table>
+        <thead><tr><th>TX ID</th><th>Phone</th><th>Amount</th><th>Matched Invoice</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="zaadQueueTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ACCOUNTING -->
+  <section id="tab-accounting" class="content">
+    <h2>Accounting & Finance (Double-Entry)</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Record Expense / Income</h3>
+        <div class="row-form">
+          <select id="txType">
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+          <input id="txDesc" placeholder="Description (e.g. LPG Gas Refill)" style="flex:1;" />
+          <input id="txAmtSLSH" type="number" placeholder="Amount (SL.sh)" style="width:140px;" />
+          <select id="txAcct">
+            <option value="5100 Food & COGS">5100 Food & COGS</option>
+            <option value="5200 Utilities & Gas">5200 Utilities & Gas</option>
+            <option value="5300 Salaries">5300 Salaries</option>
+            <option value="4100 Cafeteria Sales">4100 Cafeteria Sales</option>
+          </select>
+          <button class="btn" onclick="addManualTx()">Post Entry</button>
+        </div>
+        <h3>Chart of Accounts</h3>
+        <table>
+          <thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead>
+          <tbody id="coaTable"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Accounts Receivable (AR) & Payable (AP)</h3>
+        <div class="row-form">
+          <button class="btn btn-sm" onclick="settleAR()">Settle Oldest AR</button>
+          <button class="btn btn-sm btn-ghost" onclick="settleAP()">Pay Oldest AP</button>
+        </div>
+        <table>
+          <thead><tr><th>Party</th><th>Side</th><th>Balance (SL.sh)</th></tr></thead>
+          <tbody id="arApTable"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Automated Journal Entries</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Ref</th><th>Account</th><th>Debit</th><th>Credit</th></tr></thead>
+        <tbody id="jeTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section id="tab-inventory" class="content">
+    <h2>Inventory Management, Recipes & Expiry</h2>
+    <div class="card" style="margin-bottom:16px;">
+      <h3>Stock Adjustment / Kitchen In-Out</h3>
+      <div class="row-form">
+        <select id="invItemSelect"></select>
+        <input id="invDelta" type="number" step="0.5" placeholder="+/- Qty" style="width:110px;" />
+        <input id="invReason" placeholder="Reason (e.g. Batch prep / count)" style="flex:1;" />
+        <button class="btn" onclick="adjustInventory()">Apply Stock Move</button>
+      </div>
+      <table>
+        <thead><tr><th>SKU</th><th>Item</th><th>Dept</th><th>Stock</th><th>Unit Cost</th><th>Expiry</th><th>Status</th></tr></thead>
+        <tbody id="invTable"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Recipe Costing (BOM)</h3>
+      <table>
+        <thead><tr><th>Menu Item</th><th>Price (SL.sh)</th><th>Recipe Cost</th><th>Margin</th></tr></thead>
+        <tbody id="recipeTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PURCHASING -->
+  <section id="tab-purchasing" class="content">
+    <h2>Purchasing & Suppliers</h2>
+    <div class="card" style="margin-bottom:16px;">
+      <h3>Create Purchase Order</h3>
+      <div class="row-form">
+        <input id="poSupplier" placeholder="Supplier (e.g. Hadraawi Trading)" />
+        <input id="poItem" placeholder="Item (e.g. Rice 50kg)" />
+        <input id="poTotal" type="number" placeholder="Total SL.sh" style="width:140px;" />
+        <button class="btn" onclick="createPO()">Submit PO</button>
+      </div>
+      <table>
+        <thead><tr><th>PO #</th><th>Supplier</th><th>Item</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="poTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- HR & PAYROLL -->
+  <section id="tab-hr" class="content">
+    <h2>HR & Payroll</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Staff</th><th>Role</th><th>Base Salary</th><th>OT Hrs</th><th>Advance</th><th>Net Pay</th><th>Action</th></tr></thead>
+        <tbody id="hrTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="tab-reports" class="content">
+    <h2>Financial Statements & Analytics</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Profit & Loss Summary</h3>
+        <div id="pnlBox"></div>
+      </div>
+      <div class="card">
+        <h3>Balance Sheet & Cash Flow</h3>
+        <div id="bsBox"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Best-Selling Products</h3>
+      <table>
+        <thead><tr><th>Item</th><th>Units Sold</th><th>Revenue (SL.sh)</th></tr></thead>
+        <tbody id="topProductsTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ADVANCED -->
+  <section id="tab-advanced" class="content">
+    <h2>Role Permissions & System Settings</h2>
+    <div class="card">
+      <p style="color:var(--muted);font-size:13px;">
+        Permissions are enforced dynamically based on the active role selector in the top bar.
+        <strong>Cashier</strong> cannot approve POs or reset demo data; <strong>Storekeeper</strong> manages stock & GRNs;
+        <strong>Accountant</strong> posts journals & views full financial statements.
+      </p>
+      <div class="row-form">
+        <button class="btn" onclick="exportBackupJSON()">Download Backup JSON</button>
+        <button class="btn btn-ghost" onclick="openTab('setup')">Re-run Start Setup</button>
+        <button class="btn btn-ghost" onclick="window.print()">Print / Save PDF Report</button>
+      </div>
+      <div class="danger-zone">
+        <h3 style="color:#fca5a5;margin-bottom:6px;">Danger Zone — Data Wipe & Reset</h3>
+        <p style="color:var(--muted);font-size:12.5px;margin:0 0 10px;">
+          Permanently remove all saved POS sales, journal entries, inventory, POs, payroll, audit logs, and setup settings from this browser. Download a <strong>Backup JSON</strong> first if you need recovery.
+        </p>
+        <div class="row-form" style="margin:0;">
+          <button class="btn btn-sm btn-danger" onclick="openRemoveDataModal()">Remove All Data (Wipe)</button>
+          <button class="btn btn-sm btn-ghost" onclick="resetDemoData()">Restore Demo Data</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+<div class="modal-backdrop" id="removeModal" role="dialog" aria-modal="true" aria-labelledby="removeModalTitle">
+  <div class="modal-card">
+    <h3 class="modal-title" id="removeModalTitle">Remove All Data?</h3>
+    <div class="modal-body">
+      This permanently deletes <strong>all</strong> records stored in this browser (sales, journals, inventory, POs, payroll, audit trail, and setup config), including any prior <code>uni_cafeteria_cms_v1</code> / <code>v2</code> keys.
+    </div>
+    <div class="field" style="margin-bottom:14px;">
+      <label>Type <strong>DELETE ALL</strong> to confirm</label>
+      <input id="removeConfirmInput" placeholder="DELETE ALL" autocomplete="off" />
+    </div>
+    <div class="row-form" style="margin:0;justify-content:flex-end;">
+      <button class="btn btn-sm btn-ghost" onclick="closeRemoveDataModal()">Cancel</button>
+      <button class="btn btn-sm btn-danger" onclick="confirmRemoveAllData()">Permanently Remove All Data</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = "uni_cafeteria_cms_v4";
+
+const DEFAULT_STATE = {
+  branch: "Main Campus",
+  currency: "SLSH",
+  role: "Admin",
+  setup: {
+    completed: false,
+    step: 1,
+    completedSteps: [],
+    bizName: "University Cafeteria & Snack Bar",
+    city: "Burao, Somaliland",
+    contact: "ZAAD/eDahab Desk • Campus Gate 1",
+    fxRate: 9500,
+    zaadNumber: "",
+    edahabNumber: "",
+    shiftLabel: "Morning Shift (06:30 - 14:00)",
+    maxDiscountPct: 20,
+    adminName: "Mukhtar Osman",
+    openingPosted: false,
+    departments: { KITCHEN: true, SHARAABKA: true, MAQAAXIDA: true, DUKAANKA: true }
+  },
+  cart: [],
+  menu: [
+    { id: 1, barcode: "1001", name: "Bariis & Hilib", dept: "KITCHEN", price: 35000, recipeCost: 19000, ingredients: { "Rice (kg)": 0.3, "Beef (kg)": 0.15 } },
+    { id: 2, barcode: "1002", name: "Shaah Caano", dept: "SHARAABKA", price: 8000, recipeCost: 3000, ingredients: { "Milk (L)": 0.15, "Tea/Sugar (kg)": 0.03 } },
+    { id: 3, barcode: "1003", name: "Sambuusa (3pc)", dept: "MAQAAXIDA", price: 12000, recipeCost: 5000, ingredients: { "Pastry/Oil (kg)": 0.12 } },
+    { id: 4, barcode: "1004", name: "Cambe Fresh", dept: "SHARAABKA", price: 15000, recipeCost: 6500, ingredients: { "Mango/Sugar (kg)": 0.25 } },
+    { id: 5, barcode: "1005", name: "Biyaha 0.5L", dept: "DUKAANKA", price: 5000, recipeCost: 2200, ingredients: { "Water Bottle": 1 } },
+    { id: 6, barcode: "1006", name: "Baasto & Suugo", dept: "KITCHEN", price: 30000, recipeCost: 15500, ingredients: { "Pasta (kg)": 0.3 } }
+  ],
+  inventory: [
+    { sku: "INV-01", name: "Rice (kg)", dept: "KITCHEN", stock: 120, min: 25, cost: 14000, expiry: "2027-08-15" },
+    { sku: "INV-02", name: "Beef (kg)", dept: "KITCHEN", stock: 18, min: 20, cost: 78000, expiry: "2026-12-28" },
+    { sku: "INV-03", name: "Milk (L)", dept: "SHARAABKA", stock: 45, min: 15, cost: 12000, expiry: "2026-12-27" },
+    { sku: "INV-04", name: "Tea/Sugar (kg)", dept: "SHARAABKA", stock: 32, min: 10, cost: 11000, expiry: "2027-05-01" },
+    { sku: "INV-05", name: "Pastry/Oil (kg)", dept: "MAQAAXIDA", stock: 12, min: 15, cost: 18000, expiry: "2027-02-10" },
+    { sku: "INV-06", name: "Mango/Sugar (kg)", dept: "SHARAABKA", stock: 26, min: 10, cost: 15000, expiry: "2026-12-29" },
+    { sku: "INV-07", name: "Water Bottle", dept: "DUKAANKA", stock: 95, min: 30, cost: 2200, expiry: "2028-01-01" },
+    { sku: "INV-08", name: "Pasta (kg)", dept: "KITCHEN", stock: 55, min: 15, cost: 13000, expiry: "2027-09-20" }
+  ],
+  sales: [
+    { inv: "INV-901", time: "08:30", dept: "SHARAABKA", pay: "ZAAD", total: 48000, status: "PAID", items: [{ name: "Shaah Caano", qty: 6, price: 8000 }] },
+    { inv: "INV-902", time: "09:15", dept: "KITCHEN", pay: "Cash", total: 105000, status: "PAID", items: [{ name: "Bariis & Hilib", qty: 3, price: 35000 }] }
+  ],
+  journals: [
+    { date: "2026-12-24", ref: "INV-901", acct: "1120 ZAAD Wallet", dr: 48000, cr: 0 },
+    { date: "2026-12-24", ref: "INV-901", acct: "4100 Cafeteria Sales", dr: 0, cr: 48000 },
+    { date: "2026-12-24", ref: "INV-902", acct: "1110 Cash on Hand", dr: 105000, cr: 0 },
+    { date: "2026-12-24", ref: "INV-902", acct: "4100 Cafeteria Sales", dr: 0, cr: 105000 }
+  ],
+  expenses: [
+    { desc: "Morning Gas & Fuel", acct: "5200 Utilities & Gas", amt: 45000 }
+  ],
+  arAp: [
+    { party: "Student Union Credit", side: "AR", balance: 120000 },
+    { party: "Hadraawi General Trading", side: "AP", balance: 340000 }
+  ],
+  pos: [
+    { po: "PO-101", supplier: "Hadraawi Trading", item: "Rice 50kg", amount: 700000, status: "Pending" }
+  ],
+  staff: [
+    { name: "Amina Farah", role: "Head Chef", base: 2400000, ot: 6, adv: 150000, paid: false },
+    { name: "Hassan Warsame", role: "Cashier", base: 1600000, ot: 2, adv: 0, paid: false },
+    { name: "Hodan Ali", role: "Storekeeper", base: 1500000, ot: 0, adv: 50000, paid: false }
+  ],
+  audit: [
+    { time: "08:00", user: "Admin", mod: "System", action: "Shift opened on Main Campus" }
+  ]
+};
+
+const COA = [
+  ["1110", "Cash on Hand", "Asset"],
+  ["1120", "ZAAD Wallet", "Asset"],
+  ["1130", "eDahab / Bank", "Asset"],
+  ["1200", "Accounts Receivable", "Asset"],
+  ["1300", "Inventory Asset", "Asset"],
+  ["2100", "Accounts Payable", "Liability"],
+  ["4100", "Cafeteria Sales", "Revenue"],
+  ["5100", "Food & COGS", "Expense"],
+  ["5200", "Utilities & Gas", "Expense"],
+  ["5300", "Salaries", "Expense"]
+];
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    return {
+      ...structuredClone(DEFAULT_STATE),
+      ...parsed,
+      setup: { ...structuredClone(DEFAULT_STATE.setup), ...(parsed.setup || {}) }
+    };
+  } catch {
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function getFX() {
+  return Math.max(1, Number(state.setup?.fxRate || 9500));
+}
+function fmt(slsh) {
+  if (state.currency === "USD") return "$" + (slsh / getFX()).toFixed(2);
+  return "SL.sh " + Math.round(slsh).toLocaleString();
+}
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = "none", 2600);
+}
+function logAudit(mod, action) {
+  const t = new Date().toTimeString().slice(0,5);
+  state.audit.unshift({ time: t, user: state.role, mod, action });
+  state.audit = state.audit.slice(0, 25);
+}
+function can(action) {
+  const r = state.role;
+  if (r === "Admin") return true;
+  if (action === "approve_po" || action === "reset") return false;
+  if (r === "Cashier" && action === "stock_adj") return false;
+  return true;
+}
+function applyPermissions() {
+  document.querySelectorAll(".btn-danger").forEach(b => b.disabled = !can("reset"));
+}
+
+function openTab(tabName) {
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+  document.querySelectorAll(".content").forEach(c => c.classList.toggle("active", c.id === "tab-" + tabName));
+  renderAll();
+}
+
+// Nav
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.addEventListener("click", () => openTab(btn.dataset.tab));
+});
+
+// Setup Wizard logic
+function setSetupStep(step) {
+  state.setup.step = step;
+  document.querySelectorAll(".setup-panel").forEach(p => p.classList.toggle("active", p.id === "setup-step-" + step));
+  document.querySelectorAll(".step-pill").forEach(pill => {
+    const s = Number(pill.dataset.step);
+    pill.classList.toggle("active", s === step);
+    pill.classList.toggle("done", state.setup.completedSteps.includes(s));
+  });
+  renderSetupChecklist();
+  saveState();
+}
+
+function markStepDone(step) {
+  if (!state.setup.completedSteps.includes(step)) state.setup.completedSteps.push(step);
+}
+
+function saveSetupStep(step, goNext) {
+  if (step === 1) {
+    state.setup.bizName = document.getElementById("cfgBizName").value.trim() || state.setup.bizName;
+    state.setup.city = document.getElementById("cfgCity").value.trim() || state.setup.city;
+    state.branch = document.getElementById("cfgBranch").value;
+    state.setup.contact = document.getElementById("cfgContact").value.trim();
+    logAudit("Setup", `Configured branch ${state.branch}`);
+  } else if (step === 2) {
+    state.currency = document.getElementById("cfgCurrency").value;
+    state.setup.fxRate = Math.max(1, Number(document.getElementById("cfgFx").value || 9500));
+    state.setup.zaadNumber = document.getElementById("cfgZaad").value.trim();
+    state.setup.edahabNumber = document.getElementById("cfgEdahab").value.trim();
+    logAudit("Setup", `FX set to ${state.setup.fxRate} SL.sh/USD`);
+  } else if (step === 3) {
+    state.setup.departments = {
+      KITCHEN: document.getElementById("deptKITCHEN").checked,
+      SHARAABKA: document.getElementById("deptSHARAABKA").checked,
+      MAQAAXIDA: document.getElementById("deptMAQAAXIDA").checked,
+      DUKAANKA: document.getElementById("deptDUKAANKA").checked
+    };
+    state.setup.shiftLabel = document.getElementById("cfgShift").value.trim() || state.setup.shiftLabel;
+    state.setup.maxDiscountPct = Math.min(100, Math.max(0, Number(document.getElementById("cfgMaxDisc").value || 20)));
+    logAudit("Setup", "Updated departments & shift settings");
+  } else if (step === 4) {
+    const cCash = Number(document.getElementById("openCash").value || 0);
+    const cZaad = Number(document.getElementById("openZaad").value || 0);
+    const cBank = Number(document.getElementById("openBank").value || 0);
+    const cAP = Number(document.getElementById("openAP").value || 0);
+    const totalDr = cCash + cZaad + cBank;
+    if (totalDr > 0 || cAP > 0) {
+      if (cCash > 0) state.journals.unshift({ date: "2026-12-24", ref: "OPEN-BAL", acct: "1110 Cash on Hand", dr: cCash, cr: 0 });
+      if (cZaad > 0) state.journals.unshift({ date: "2026-12-24", ref: "OPEN-BAL", acct: "1120 ZAAD Wallet", dr: cZaad, cr: 0 });
+      if (cBank > 0) state.journals.unshift({ date: "2026-12-24", ref: "OPEN-BAL", acct: "1130 eDahab / Bank", dr: cBank, cr: 0 });
+      if (cAP > 0) {
+        state.journals.unshift({ date: "2026-12-24", ref: "OPEN-BAL", acct: "2100 Accounts Payable", dr: 0, cr: cAP });
+        state.arAp.push({ party: "Opening Supplier AP", side: "AP", balance: cAP });
+      }
+      state.setup.openingPosted = true;
+      logAudit("Setup", `Posted opening balances (${fmt(totalDr)})`);
+    }
+  } else if (step === 5) {
+    logAudit("Setup", "Verified menu & inventory seed");
+  }
+
+  markStepDone(step);
+  saveState();
+  toast(`Step ${step} saved`);
+  if (goNext && step < 6) setSetupStep(step + 1);
+  else renderAll();
+}
+
+function addSetupMenuItem() {
+  const name = document.getElementById("seedMenuName").value.trim();
+  const barcode = document.getElementById("seedMenuCode").value.trim() || String(1000 + state.menu.length + 1);
+  const dept = document.getElementById("seedMenuDept").value;
+  const price = Number(document.getElementById("seedMenuPrice").value || 0);
+  if (!name || !price) return toast("Enter item name and price");
+  state.menu.push({ id: Date.now(), barcode, name, dept, price, recipeCost: Math.round(price * 0.45), ingredients: {} });
+  document.getElementById("seedMenuName").value = "";
+  document.getElementById("seedMenuCode").value = "";
+  document.getElementById("seedMenuPrice").value = "";
+  markStepDone(5);
+  saveState();
+  renderAll();
+  toast("Added menu item: " + name);
+}
+
+function startFreshBlankSetup() {
+  if (!can("reset")) return toast("Admin role required");
+  const prevSetup = { ...state.setup, completed: false, completedSteps: [1, 2, 3], openingPosted: false };
+  state = {
+    ...structuredClone(DEFAULT_STATE),
+    setup: prevSetup,
+    sales: [],
+    journals: [],
+    expenses: [],
+    arAp: [],
+    pos: [],
+    cart: [],
+    audit: [{ time: new Date().toTimeString().slice(0,5), user: state.role, mod: "Setup", action: "Started blank live environment" }]
+  };
+  saveState();
+  setSetupStep(4);
+  renderAll();
+  toast("Blank live mode ready — enter opening balances");
+}
+
+function finishSetupAndGoPOS() {
+  state.setup.adminName = document.getElementById("cfgAdminName").value.trim() || state.setup.adminName;
+  state.role = document.getElementById("cfgRole").value;
+  state.setup.completed = true;
+  [1,2,3,4,5,6].forEach(markStepDone);
+  logAudit("Setup", `Completed setup for ${state.branch}`);
+  saveState();
+  toast("Setup complete — POS is live");
+  openTab("pos");
+}
+
+function hydrateSetupInputs() {
+  document.getElementById("cfgBizName").value = state.setup.bizName || "";
+  document.getElementById("cfgCity").value = state.setup.city || "";
+  document.getElementById("cfgBranch").value = state.branch;
+  document.getElementById("cfgContact").value = state.setup.contact || "";
+  document.getElementById("cfgCurrency").value = state.currency;
+  document.getElementById("cfgFx").value = getFX();
+  document.getElementById("cfgZaad").value = state.setup.zaadNumber || "";
+  document.getElementById("cfgEdahab").value = state.setup.edahabNumber || "";
+  document.getElementById("cfgShift").value = state.setup.shiftLabel || "";
+  document.getElementById("cfgMaxDisc").value = state.setup.maxDiscountPct ?? 20;
+  document.getElementById("cfgAdminName").value = state.setup.adminName || "";
+  document.getElementById("cfgRole").value = state.role;
+  const depts = state.setup.departments || {};
+  ["KITCHEN","SHARAABKA","MAQAAXIDA","DUKAANKA"].forEach(d => {
+    const el = document.getElementById("dept" + d);
+    if (el) el.checked = depts[d] !== false;
+  });
+}
+
+function renderSetupChecklist() {
+  const doneCount = state.setup.completedSteps.length;
+  const badge = document.getElementById("setupSideBadge");
+  badge.textContent = state.setup.completed ? "READY" : `${doneCount}/6`;
+  badge.className = "badge " + (state.setup.completed ? "b-ok" : "b-warn");
+  document.getElementById("setupStatusTitle").textContent = state.setup.completed
+    ? `Setup Complete • ${state.setup.bizName} (${state.branch})`
+    : `Setup Progress: ${doneCount} of 6 Steps Completed`;
+  document.getElementById("setupStatusSub").textContent =
+    `Currency: ${state.currency} (1 USD = ${getFX().toLocaleString()} SL.sh) • Shift: ${state.setup.shiftLabel} • Opening Journals: ${state.setup.openingPosted ? "Posted" : "Demo/Pending"}`;
+
+  const items = [
+    ["Branch & Business Info", state.setup.completedSteps.includes(1) || state.setup.completed],
+    ["Currency & FX Rate", state.setup.completedSteps.includes(2) || state.setup.completed],
+    ["Departments & Shift Rules", state.setup.completedSteps.includes(3) || state.setup.completed],
+    ["Opening Balances", state.setup.openingPosted || state.setup.completed],
+    [`Menu Catalog (${state.menu.length} items)`, state.menu.length > 0],
+    ["Admin & Role Assignment", Boolean(state.setup.adminName)]
+  ];
+  document.getElementById("setupChecklist").innerHTML = items.map(([label, ok]) =>
+    `<div>${ok ? '<span class="badge b-ok">DONE</span>' : '<span class="badge b-warn">PENDING</span>'} ${label}</div>`
+  ).join("");
+}
+
+// POS & Sales
+function addToCart(id) {
+  const item = state.menu.find(m => m.id === id);
+  if (!item) return;
+  const existing = state.cart.find(c => c.id === id);
+  if (existing) existing.qty += 1;
+  else state.cart.push({ id: item.id, name: item.name, dept: item.dept, price: item.price, qty: 1 });
+  renderCart();
+}
+function scanBarcode() {
+  const code = document.getElementById("barcodeInput").value.trim();
+  const item = state.menu.find(m => m.barcode === code);
+  if (item) { addToCart(item.id); toast("Added: " + item.name); }
+  else toast("Barcode not found");
+  document.getElementById("barcodeInput").value = "";
+}
+function renderCart() {
+  const el = document.getElementById("cartItems");
+  if (!state.cart.length) { el.innerHTML = "<p style='color:var(--muted);font-size:12px;'>Cart is empty.</p>"; return; }
+  const maxDisc = Number(state.setup?.maxDiscountPct ?? 20);
+  const disc = Math.min(maxDisc, Math.max(0, Number(document.getElementById("discountPct").value || 0)));
+  let sub = 0;
+  el.innerHTML = state.cart.map(c => {
+    sub += c.price * c.qty;
+    return `<div class="cart-item"><span>${c.name} × ${c.qty}</span><strong>${fmt(c.price * c.qty)}</strong></div>`;
+  }).join("");
+  const total = sub * (1 - disc/100);
+  el.innerHTML += `<div class="cart-item" style="color:var(--gold-soft);font-weight:800;"><span>Total (${disc}% off, cap ${maxDisc}%)</span><span>${fmt(total)}</span></div>`;
+}
+function checkoutSale() {
+  if (!state.cart.length) return toast("Add items first");
+  const maxDisc = Number(state.setup?.maxDiscountPct ?? 20);
+  const disc = Math.min(maxDisc, Math.max(0, Number(document.getElementById("discountPct").value || 0)));
+  const pay = document.getElementById("payMethod").value;
+  const cust = document.getElementById("custName").value.trim() || "Walk-in";
+  const sub = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const total = Math.round(sub * (1 - disc/100));
+  const inv = "INV-" + Math.floor(1000 + Math.random()*9000);
+  const time = new Date().toTimeString().slice(0,5);
+  const dept = state.cart[0].dept;
+
+  state.cart.forEach(c => {
+    const m = state.menu.find(x => x.id === c.id);
+    if (m && m.ingredients) {
+      for (const [ingName, qty] of Object.entries(m.ingredients)) {
+        const invRow = state.inventory.find(i => i.name === ingName);
+        if (invRow) invRow.stock = Math.max(0, +(invRow.stock - qty * c.qty).toFixed(2));
+      }
+    }
+  });
+
+  const saleStatus = pay === "ZAAD Pending" ? "PENDING_ZAAD" : "PAID";
+  state.sales.unshift({ inv, time, dept, pay, total, status: saleStatus, items: structuredClone(state.cart), cust });
+  const drAcct = (pay === "ZAAD") ? "1120 ZAAD Wallet" : (pay === "ZAAD Pending" ? "1200 Accounts Receivable" : (pay === "Cash" ? "1110 Cash on Hand" : (pay === "Credit (AR)" ? "1200 Accounts Receivable" : "1130 eDahab / Bank")));
+  state.journals.unshift(
+    { date: "2026-12-24", ref: inv, acct: drAcct, dr: total, cr: 0 },
+    { date: "2026-12-24", ref: inv, acct: "4100 Cafeteria Sales", dr: 0, cr: total }
+  );
+  if (pay === "Credit (AR)") {
+    state.arAp.push({ party: cust, side: "AR", balance: total });
+  }
+  logAudit("POS", `Sale ${inv} (${fmt(total)}, ${pay})`);
+  document.getElementById("receiptBox").textContent =
+`${state.setup.bizName}
+Branch: ${state.branch} | ${inv}
+Customer: ${cust} | Pay: ${pay}
+--------------------------------
+` + state.cart.map(c => `${c.name} x${c.qty}  ${fmt(c.price*c.qty)}`).join("\n") +
+`\n--------------------------------
+TOTAL: ${fmt(total)}\nKDS TICKET SENT TO ${dept}`;
+  state.cart = [];
+  document.getElementById("discountPct").value = 0;
+  saveState();
+  renderAll();
+  toast("Sale completed: " + inv);
+}
+function refundLastSale() {
+  const s = state.sales.find(x => x.status === "PAID");
+  if (!s) return toast("No PAID sale to refund");
+  s.status = "REFUNDED";
+  state.journals.unshift(
+    { date: "2026-12-24", ref: "RF-" + s.inv, acct: "4100 Cafeteria Sales", dr: s.total, cr: 0 },
+    { date: "2026-12-24", ref: "RF-" + s.inv, acct: "1110 Cash on Hand", dr: 0, cr: s.total }
+  );
+  logAudit("POS", `Refunded ${s.inv}`);
+  saveState();
+  renderAll();
+  toast("Refunded " + s.inv);
+}
+function closeDailySales() {
+  const paid = state.sales.filter(s => s.status === "PAID");
+  const total = paid.reduce((a, b) => a + b.total, 0);
+  logAudit("POS", `Daily Z-Report closed: ${fmt(total)}`);
+  saveState();
+  alert(`Z-Report (${state.branch})\nPaid Invoices: ${paid.length}\nGross Sales: ${fmt(total)}`);
+}
+
+function addManualTx() {
+  const type = document.getElementById("txType").value;
+  const desc = document.getElementById("txDesc").value.trim() || "Manual Entry";
+  const amt = Number(document.getElementById("txAmtSLSH").value || 0);
+  const acct = document.getElementById("txAcct").value;
+  if (!amt) return toast("Enter amount");
+  if (type === "expense") {
+    state.expenses.push({ desc, acct, amt });
+    state.journals.unshift({ date: "2026-12-24", ref: "EXP", acct, dr: amt, cr: 0 }, { date: "2026-12-24", ref: "EXP", acct: "1120 ZAAD Wallet", dr: 0, cr: amt });
+  } else {
+    state.sales.unshift({ inv: "INC-" + Math.floor(100+Math.random()*900), time: "Now", dept: "DUKAANKA", pay: "ZAAD", total: amt, status: "PAID", items: [] });
+    state.journals.unshift({ date: "2026-12-24", ref: "INC", acct: "1120 ZAAD Wallet", dr: amt, cr: 0 }, { date: "2026-12-24", ref: "INC", acct, dr: 0, cr: amt });
+  }
+  document.getElementById("txDesc").value = "";
+  document.getElementById("txAmtSLSH").value = "";
+  logAudit("Accounting", `${type.toUpperCase()}: ${desc} (${fmt(amt)})`);
+  saveState();
+  renderAll();
+}
+
+function adjustInventory() {
+  if (!can("stock_adj")) return toast("Cashier cannot adjust stock");
+  const idx = Number(document.getElementById("invItemSelect").value);
+  const delta = Number(document.getElementById("invDelta").value || 0);
+  const reason = document.getElementById("invReason").value.trim() || "Adjustment";
+  const row = state.inventory[idx];
+  if (!row || !delta) return;
+  row.stock = Math.max(0, +(row.stock + delta).toFixed(2));
+  logAudit("Inventory", `${row.name} ${delta > 0 ? "+" : ""}${delta} (${reason})`);
+  saveState();
+  renderAll();
+}
+
+function createPO() {
+  const supplier = document.getElementById("poSupplier").value.trim() || "Supplier";
+  const item = document.getElementById("poItem").value.trim() || "Supplies";
+  const amount = Number(document.getElementById("poTotal").value || 0);
+  if (!amount) return toast("Enter PO amount");
+  state.pos.unshift({ po: "PO-" + Math.floor(200+Math.random()*799), supplier, item, amount, status: "Pending" });
+  logAudit("Purchasing", `Created PO for ${supplier}`);
+  saveState();
+  renderAll();
+}
+function approvePO(i) {
+  if (!can("approve_po")) return toast("Only Admin can approve POs");
+  const po = state.pos[i];
+  if (po.status === "Approved") return;
+  po.status = "Approved";
+  state.arAp.push({ party: po.supplier, side: "AP", balance: po.amount });
+  state.expenses.push({ desc: po.item, acct: "5100 Food & COGS", amt: po.amount });
+  logAudit("Purchasing", `Approved ${po.po}`);
+  saveState();
+  renderAll();
+}
+function settleAR() {
+  const idx = state.arAp.findIndex(x => x.side === "AR" && x.balance > 0);
+  if (idx === -1) return toast("No AR balance");
+  state.arAp[idx].balance = 0;
+  logAudit("Accounting", `Settled AR: ${state.arAp[idx].party}`);
+  saveState(); renderAll();
+}
+function settleAP() {
+  const idx = state.arAp.findIndex(x => x.side === "AP" && x.balance > 0);
+  if (idx === -1) return toast("No AP balance");
+  state.arAp[idx].balance = 0;
+  logAudit("Accounting", `Paid AP: ${state.arAp[idx].party}`);
+  saveState(); renderAll();
+}
+function payStaff(i) {
+  const s = state.staff[i];
+  const net = s.base + s.ot * 25000 - s.adv;
+  s.paid = true;
+  state.expenses.push({ desc: `Salary - ${s.name}`, acct: "5300 Salaries", amt: net });
+  logAudit("HR", `Paid ${s.name} (${fmt(net)})`);
+  saveState(); renderAll();
+}
+
+function exportBackupJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "uni-cafeteria-backup.json";
+  a.click();
+}
+function exportSalesCSV() {
+  const rows = [["Invoice","Time","Dept","Payment","Total_SLSH","Status"]];
+  state.sales.forEach(s => rows.push([s.inv, s.time, s.dept, s.pay, s.total, s.status]));
+  const csv = rows.map(r => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "uni-cafeteria-sales.csv";
+  a.click();
+}
+function resetDemoData() {
+  if (!can("reset")) return toast("Admin role required");
+  localStorage.removeItem(STORAGE_KEY);
+  state = structuredClone(DEFAULT_STATE);
+  renderAll();
+  toast("Demo data reset.");
+}
+
+function renderPOS() {
+  const dept = document.getElementById("deptFilter").value;
+  const enabledDepts = state.setup?.departments || {};
+  const list = state.menu.filter(m => (dept === "ALL" || m.dept === dept) && enabledDepts[m.dept] !== false);
+  document.getElementById("posMenu").innerHTML = list.map(m =>
+    `<div class="prod-card" onclick="addToCart(${m.id})">
+      <div class="prod-name">${m.name}</div>
+      <div class="prod-dept">${m.dept} • #${m.barcode}</div>
+      <div class="prod-price">${fmt(m.price)}</div>
+    </div>`
+  ).join("");
+  document.getElementById("salesLog").innerHTML = state.sales.map(s =>
+    `<tr>
+      <td>${s.inv}</td><td>${s.time}</td><td>${s.dept}</td><td>${s.pay}</td>
+      <td>${fmt(s.total)}</td>
+      <td><span class="badge ${s.status==='PAID'?'b-ok':(s.status==='PENDING_ZAAD'?'b-warn':'b-bad')}">${s.status}</span></td>
+      <td><button class="btn btn-sm btn-ghost" onclick="toast('WhatsApp receipt queued for ${s.inv}')">Share</button></td>
+    </tr>`
+  ).join("");
+}
+
+function renderAll() {
+  document.getElementById("branchPill").textContent = "Branch: " + state.branch;
+  document.getElementById("branchSelect").value = state.branch;
+  document.getElementById("currencySelect").value = state.currency;
+  document.getElementById("roleSelect").value = state.role;
+
+  hydrateSetupInputs();
+  renderSetupChecklist();
+
+  const paidSales = state.sales.filter(s => s.status === "PAID" || s.status === "PENDING_ZAAD").reduce((a, b) => a + b.total, 0);
+  const expTotal = state.expenses.reduce((a, b) => a + b.amt, 0);
+  const net = paidSales - expTotal;
+  const lowStock = state.inventory.filter(i => i.stock < i.min);
+
+  document.getElementById("kpiCards").innerHTML = `
+    <div class="card"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${fmt(paidSales)}</div><div class="kpi-sub">${state.sales.length} invoices</div></div>
+    <div class="card"><div class="kpi-label">Expenses & COGS</div><div class="kpi-val">${fmt(expTotal)}</div><div class="kpi-sub">Posted journals</div></div>
+    <div class="card"><div class="kpi-label">Net Difference</div><div class="kpi-val">${fmt(net)}</div><div class="kpi-sub">${net>=0?'Positive margin':'Watch costs'}</div></div>
+    <div class="card"><div class="kpi-label">Stock Alerts</div><div class="kpi-val">${lowStock.length} Items</div><div class="kpi-sub">Below reorder level</div></div>
+  `;
+
+  const depts = ["KITCHEN","SHARAABKA","MAQAAXIDA","DUKAANKA"];
+  const maxD = Math.max(1, ...depts.map(d => state.sales.filter(s=>s.status==="PAID"&&s.dept===d).reduce((a,b)=>a+b.total,0)));
+  document.getElementById("deptBars").innerHTML = depts.map(d => {
+    const val = state.sales.filter(s=>s.status==="PAID"&&s.dept===d).reduce((a,b)=>a+b.total,0);
+    const pct = Math.round((val/maxD)*100);
+    return `<div class="bar-row"><div style="display:flex;justify-content:space-between;font-size:12px;"><span>${d}</span><span>${fmt(val)}</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+  }).join("");
+
+  const pendingPOs = state.pos.filter(p => p.status === "Pending").length;
+  document.getElementById("alertList").innerHTML = `
+    <p style="font-size:13px;">• Setup status: <strong>${state.setup.completed ? "Completed" : "In Progress"}</strong></p>
+    <p style="font-size:13px;">• Low stock: <strong>${lowStock.map(x=>x.name).join(", ") || "None"}</strong></p>
+    <p style="font-size:13px;">• Pending PO approvals: <strong>${pendingPOs}</strong></p>
+  `;
+
+  document.getElementById("auditTable").innerHTML = state.audit.slice(0,8).map(a =>
+    `<tr><td>${a.time}</td><td>${a.user}</td><td>${a.mod}</td><td>${a.action}</td></tr>`
+  ).join("");
+
+  renderPOS();
+  renderCart();
+
+  document.getElementById("coaTable").innerHTML = COA.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`).join("");
+  document.getElementById("jeTable").innerHTML = state.journals.slice(0,20).map(j =>
+    `<tr><td>${j.date}</td><td>${j.ref}</td><td>${j.acct}</td><td>${j.dr?fmt(j.dr):"-"}</td><td>${j.cr?fmt(j.cr):"-"}</td></tr>`
+  ).join("");
+  document.getElementById("arApTable").innerHTML = state.arAp.map(x =>
+    `<tr><td>${x.party}</td><td><span class="badge ${x.side==='AR'?'b-ok':'b-warn'}">${x.side}</span></td><td>${fmt(x.balance)}</td></tr>`
+  ).join("");
+
+  document.getElementById("invItemSelect").innerHTML = state.inventory.map((x,i)=>`<option value="${i}">${x.name}</option>`).join("");
+  document.getElementById("invTable").innerHTML = state.inventory.map(x => {
+    const low = x.stock < x.min;
+    return `<tr><td>${x.sku}</td><td>${x.name}</td><td>${x.dept}</td><td>${x.stock}</td><td>${fmt(x.cost)}</td><td>${x.expiry}</td><td><span class="badge ${low?'b-bad':'b-ok'}">${low?'LOW':'OK'}</span></td></tr>`;
+  }).join("");
+  document.getElementById("recipeTable").innerHTML = state.menu.map(m => {
+    const margin = Math.round(((m.price - m.recipeCost)/m.price)*100);
+    return `<tr><td>${m.name}</td><td>${fmt(m.price)}</td><td>${fmt(m.recipeCost)}</td><td>${margin}%</td></tr>`;
+  }).join("");
+
+  document.getElementById("poTable").innerHTML = state.pos.map((p,i) =>
+    `<tr><td>${p.po}</td><td>${p.supplier}</td><td>${p.item}</td><td>${fmt(p.amount)}</td><td><span class="badge ${p.status==='Approved'?'b-ok':'b-warn'}">${p.status}</span></td><td>${p.status==='Pending'?`<button class="btn btn-sm" onclick="approvePO(${i})">Approve</button>`:'-'}</td></tr>`
+  ).join("");
+
+  document.getElementById("hrTable").innerHTML = state.staff.map((s,i) => {
+    const net = s.base + s.ot*25000 - s.adv;
+    return `<tr><td>${s.name}</td><td>${s.role}</td><td>${fmt(s.base)}</td><td>${s.ot}h</td><td>${fmt(s.adv)}</td><td>${fmt(net)}</td><td>${s.paid?'<span class="badge b-ok">PAID</span>':`<button class="btn btn-sm" onclick="payStaff(${i})">Pay</button>`}</td></tr>`;
+  }).join("");
+
+  const invVal = state.inventory.reduce((a,b)=>a+b.stock*b.cost,0);
+  const arTot = state.arAp.filter(x=>x.side==="AR").reduce((a,b)=>a+b.balance,0);
+  const apTot = state.arAp.filter(x=>x.side==="AP").reduce((a,b)=>a+b.balance,0);
+  document.getElementById("pnlBox").innerHTML = `
+    <p>Sales Revenue: <strong>${fmt(paidSales)}</strong></p>
+    <p>Expenses & COGS: <strong>${fmt(expTotal)}</strong></p>
+    <p>Net Profit / Loss: <strong>${fmt(net)}</strong></p>
+  `;
+  document.getElementById("bsBox").innerHTML = `
+    <p>Inventory Valuation: <strong>${fmt(invVal)}</strong></p>
+    <p>Accounts Receivable (AR): <strong>${fmt(arTot)}</strong></p>
+    <p>Accounts Payable (AP): <strong>${fmt(apTot)}</strong></p>
+  `;
+
+  const counts = {};
+  state.sales.filter(s=>s.status==="PAID").forEach(s => (s.items||[]).forEach(it => {
+    counts[it.name] = counts[it.name] || { qty: 0, rev: 0 };
+    counts[it.name].qty += it.qty;
+    counts[it.name].rev += it.qty * it.price;
+  }));
+  document.getElementById("topProductsTable").innerHTML = Object.entries(counts)
+    .sort((a,b)=>b[1].rev-a[1].rev)
+    .map(([name, d]) => `<tr><td>${name}</td><td>${d.qty}</td><td>${fmt(d.rev)}</td></tr>`).join("");
+
+  renderZaadSync();
+  applyPermissions();
+}
+
+
+function openRemoveDataModal() {
+  if (!can("reset")) return toast("Admin role required to remove all data");
+  document.getElementById("removeConfirmInput").value = "";
+  document.getElementById("removeModal").classList.add("open");
+  document.getElementById("removeConfirmInput").focus();
+}
+function closeRemoveDataModal() {
+  document.getElementById("removeModal").classList.remove("open");
+}
+function confirmRemoveAllData() {
+  if (!can("reset")) return toast("Admin role required");
+  const val = document.getElementById("removeConfirmInput").value.trim();
+  if (val !== "DELETE ALL") {
+    return toast("Type DELETE ALL to confirm");
+  }
+  ["uni_cafeteria_cms_v1", "uni_cafeteria_cms_v4", STORAGE_KEY].forEach(k => localStorage.removeItem(k));
+  state = {
+    branch: "Main Campus",
+    currency: "SLSH",
+    role: "Admin",
+    setup: {
+      completed: false,
+      step: 1,
+      completedSteps: [],
+      bizName: "",
+      city: "",
+      contact: "",
+      fxRate: 9500,
+      zaadNumber: "",
+      edahabNumber: "",
+      shiftLabel: "",
+      maxDiscountPct: 0,
+      adminName: "",
+      openingPosted: false,
+      departments: { KITCHEN: true, SHARAABKA: true, MAQAAXIDA: true, DUKAANKA: true }
+    },
+    cart: [],
+    menu: [],
+    inventory: [],
+    sales: [],
+    journals: [],
+    expenses: [],
+    arAp: [],
+    pos: [],
+    staff: [],
+    audit: []
+  };
+  closeRemoveDataModal();
+  setSetupStep(1);
+  openTab("setup");
+  toast("All data removed — ready for fresh setup");
+}
+
+
+function ensureZaadState() {
+  if (!state.zaad) {
+    state.zaad = {
+      label: "POS/ZAAD",
+      scriptUrl: "",
+      queue: [],
+      seenTxIds: []
+    };
+  }
+}
+function saveZaadConfig() {
+  ensureZaadState();
+  state.zaad.label = document.getElementById("zaadGmailLabel").value.trim() || "POS/ZAAD";
+  state.zaad.scriptUrl = document.getElementById("zaadAppsScriptUrl").value.trim();
+  saveState();
+  logAudit("ZAAD Gmail", "Saved Gmail sync config");
+  toast("ZAAD Gmail config saved");
+}
+function copyAppsScript() {
+  const txt = document.getElementById("appsScriptCode").textContent;
+  navigator.clipboard?.writeText(txt);
+  toast("Apps Script copied to clipboard");
+}
+function parseZaadTextLines(rawText) {
+  ensureZaadState();
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let added = 0;
+  for (const line of lines) {
+    const amtMatch = line.match(/(?:SL\.?sh|USD|\$)\s?([\d,]+(?:\.\d+)?)/i);
+    if (!amtMatch) continue;
+    let amountSLSH = Number(amtMatch[1].replace(/,/g, ""));
+    if (/USD|\$/i.test(amtMatch[0])) amountSLSH = Math.round(amountSLSH * getFX());
+    const txMatch = line.match(/(?:Ref|TX|ID)[:\s#-]*([A-Z0-9_-]+)/i);
+    const phoneMatch = line.match(/(?:252|06\d)\d{6,7}/);
+    const txId = txMatch ? txMatch[1].toUpperCase() : ("TX-" + Math.abs(hashCode(line)));
+    const isDup = state.zaad.seenTxIds.includes(txId) || state.zaad.queue.some(q => q.txId === txId);
+    state.zaad.queue.unshift({
+      txId,
+      phone: phoneMatch ? phoneMatch[0] : "Unknown",
+      amountSLSH,
+      matchedInv: "",
+      status: isDup ? "DUPLICATE" : "UNMATCHED",
+      raw: line
+    });
+    added++;
+  }
+  return added;
+}
+function hashCode(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) - h) + str.charCodeAt(i);
+  return h;
+}
+function parsePastedZaadEmails() {
+  const raw = document.getElementById("zaadPasteInput").value;
+  const added = parseZaadTextLines(raw);
+  if (!added) return toast("No ZAAD amount detected");
+  document.getElementById("zaadPasteInput").value = "";
+  logAudit("ZAAD Gmail", `Parsed ${added} forwarded email(s)`);
+  saveState();
+  renderAll();
+  toast(`Queued ${added} ZAAD email(s)`);
+}
+async function fetchZaadAppsScript() {
+  ensureZaadState();
+  const url = document.getElementById("zaadAppsScriptUrl").value.trim() || state.zaad.scriptUrl;
+  if (!url) return toast("Enter an Apps Script Web App URL first");
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    const list = Array.isArray(data.payments) ? data.payments : [];
+    let added = 0;
+    for (const p of list) {
+      const txId = String(p.txId || p.id || "").toUpperCase();
+      const amountSLSH = Number(p.amountSLSH || 0);
+      if (!txId || !amountSLSH) continue;
+      const isDup = state.zaad.seenTxIds.includes(txId) || state.zaad.queue.some(q => q.txId === txId);
+      state.zaad.queue.unshift({
+        txId,
+        phone: p.phone || "Gmail",
+        amountSLSH,
+        matchedInv: "",
+        status: isDup ? "DUPLICATE" : "UNMATCHED",
+        raw: p.raw || ""
+      });
+      added++;
+    }
+    logAudit("ZAAD Gmail", `Fetched ${added} payment(s) from Apps Script`);
+    saveState();
+    renderAll();
+    toast(`Fetched ${added} payment(s)`);
+  } catch (err) {
+    toast("Fetch failed — check CORS/deployment or paste emails");
+  }
+}
+function autoMatchZaadPayments() {
+  ensureZaadState();
+  let matched = 0;
+  for (const q of state.zaad.queue) {
+    if (q.status !== "UNMATCHED") continue;
+    const inv = state.sales.find(s => s.status === "PENDING_ZAAD" && Number(s.total) === Number(q.amountSLSH));
+    if (inv) {
+      applyZaadMatch(q.txId, inv.inv, true);
+      matched++;
+    }
+  }
+  toast(matched ? `Auto-matched ${matched} invoice(s)` : "No exact pending amount matches");
+}
+function applyZaadMatch(txId, invNo, silent) {
+  ensureZaadState();
+  const q = state.zaad.queue.find(x => x.txId === txId);
+  if (!q) return;
+  if (state.zaad.seenTxIds.includes(txId)) {
+    q.status = "DUPLICATE";
+    saveState(); renderAll();
+    return toast("Duplicate TX ID blocked: " + txId);
+  }
+  const sale = state.sales.find(s => s.inv === invNo);
+  if (!sale) {
+    sale = state.sales.find(s => s.status === "PENDING_ZAAD");
+  }
+  if (!sale) return toast("No pending ZAAD invoice found");
+
+  sale.status = "PAID";
+  sale.pay = "ZAAD (Gmail)";
+  q.matchedInv = sale.inv;
+  q.status = "MATCHED";
+  state.zaad.seenTxIds.push(txId);
+
+  state.journals.unshift(
+    { date: "2026-12-24", ref: sale.inv + "-" + txId, acct: "1120 ZAAD Wallet", dr: sale.total, cr: 0 },
+    { date: "2026-12-24", ref: sale.inv + "-" + txId, acct: "4100 Cafeteria Sales", dr: 0, cr: sale.total }
+  );
+  logAudit("ZAAD Gmail", `Matched ${txId} → ${sale.inv} (${fmt(sale.total)})`);
+  saveState();
+  renderAll();
+  if (!silent) toast(`Matched ${txId} to ${sale.inv}`);
+}
+function exportZaadReconCSV() {
+  ensureZaadState();
+  const rows = [["TX_ID","Phone","Amount_SLSH","Matched_Invoice","Status"]];
+  state.zaad.queue.forEach(q => rows.push([q.txId, q.phone, q.amountSLSH, q.matchedInv, q.status]));
+  const csv = rows.map(r => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "zaad-gmail-reconciliation.csv";
+  a.click();
+}
+function renderZaadSync() {
+  ensureZaadState();
+  document.getElementById("zaadGmailLabel").value = state.zaad.label || "POS/ZAAD";
+  document.getElementById("zaadAppsScriptUrl").value = state.zaad.scriptUrl || "";
+  const pendingCount = state.zaad.queue.filter(q => q.status === "UNMATCHED").length;
+  const badge = document.getElementById("zaadSideBadge");
+  badge.textContent = String(pendingCount);
+  badge.className = "badge " + (pendingCount ? "b-warn" : "b-ok");
+  const pendingInvs = state.sales.filter(s => s.status === "PENDING_ZAAD");
+  const defaultInv = pendingInvs[0]?.inv || "";
+  document.getElementById("zaadQueueTable").innerHTML = state.zaad.queue.length
+    ? state.zaad.queue.map(q => {
+        const cls = q.status === "MATCHED" ? "match-ok" : (q.status === "DUPLICATE" ? "match-dup" : "match-pend");
+        const act = q.status === "UNMATCHED"
+          ? `<button class="btn btn-sm" onclick="applyZaadMatch('${q.txId}','${defaultInv}',false)">Match ${defaultInv || 'Pending'}</button>`
+          : "-";
+        return `<tr><td>${q.txId}</td><td>${q.phone}</td><td>${fmt(q.amountSLSH)}</td><td>${q.matchedInv || "-"}</td><td class="${cls}">${q.status}</td><td>${act}</td></tr>`;
+      }).join("")
+    : `<tr><td colspan="6" style="color:var(--muted);">No ZAAD emails queued yet. Paste forwarded Gmail messages above.</td></tr>`;
+}
+
+ensureZaadState();
+setSetupStep(state.setup?.step || 1);
+renderAll();
+</script>
+</body>
+</html>
