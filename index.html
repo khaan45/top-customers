@@ -654,7 +654,7 @@
   const payments = threads.map(th => {
     const m = th.getMessages().pop();
     const body = m.getPlainBody().replace(/\s+/g, ' ').trim();
-    const amt = (body.match(/(?:SL\.?sh|USD|\$)\\s?([\d,]+(?:\.\d+)?)/i) || [])[1] || '';
+    const amt = (body.match(/(?:SL\.?sh|USD|\$)\s?([\d,]+(?:\.\d+)?)/i) || [])[1] || '';
     const tx = (body.match(/(?:Ref|TX|ID)[:\s#-]*([A-Z0-9-]+)/i) || [])[1] || m.getId();
     const phone = (body.match(/(?:252|06\d)\d{6,7}/) || [])[0] || '';
     return { id: m.getId(), txId: tx, amountSLSH: Number(amt.replace(/,/g,'')), phone, raw: body };
