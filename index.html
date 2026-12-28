@@ -8646,5 +8646,83 @@ refreshAllViews();
   };
 })();
 </script>
+  function makePaymentKey(row) {
+  if (row.id) return `msg:${String(row.id).trim()}`;
+
+  const ref = String(row.reference || '').trim().toUpperCase();
+  const amt = Number(row.amount || 0).toFixed(2);
+  const payer = String(row.payer || '').replace(/\D+/g, '').slice(-9);
+  const minute = row.receivedAt
+    ? new Date(row.receivedAt).toISOString().slice(0, 16)
+    : '';
+
+  return ref ? `ref:${ref}:${amt}` : `sig:${payer}:${amt}:${minute}`;
+}
+
+function mergeZaadInbox({ matchedRows = [], unmatchedRows = [], feedItems = [] }) {
+  const matchedByKey = new Map();
+  const unmatchedByKey = new Map();
+
+  for (const row of matchedRows) {
+    matchedByKey.set(makePaymentKey(row), { ...row, status: 'matched' });
+  }
+
+  for (const row of unmatchedRows) {
+    const key = makePaymentKey(row);
+    if (!matchedByKey.has(key)) {
+      unmatchedByKey.set(key, { ...row, status: 'unmatched' });
+    }
+  }
+
+  let added = 0;
+
+  for (const item of feedItems) {
+    if (item.amount == null || Number.isNaN(Number(item.amount))) continue;
+
+    const key = makePaymentKey(item);
+
+    if (matchedByKey.has(key)) {
+      const existing = matchedByKey.get(key);
+      matchedByKey.set(key, {
+        ...item,
+        ...existing,
+        rawPreview: existing.rawPreview || item.rawPreview,
+      });
+      continue;
+    }
+
+    if (unmatchedByKey.has(key)) {
+      const existing = unmatchedByKey.get(key);
+      unmatchedByKey.set(key, {
+        ...item,
+        ...existing,
+        amount: existing.amount ?? item.amount,
+        reference: existing.reference ?? item.reference,
+        payer: existing.payer ?? item.payer,
+        department:
+          existing.department && existing.department !== 'UNKNOWN'
+            ? existing.department
+            : item.department,
+      });
+      continue;
+    }
+
+    unmatchedByKey.set(key, {
+      ...item,
+      key,
+      status: 'unmatched',
+    });
+    added += 1;
+  }
+
+  const sortByNewest = (a, b) =>
+    new Date(b.receivedAt || 0) - new Date(a.receivedAt || 0);
+
+  return {
+    matchedRows: Array.from(matchedByKey.values()).sort(sortByNewest),
+    unmatchedRows: Array.from(unmatchedByKey.values()).sort(sortByNewest),
+    added,
+  };
+}
 </body>
 </html>
