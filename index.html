@@ -18361,7 +18361,7 @@ refreshBiometricLoginButtonVisibility();
   const num = v => Number(v) || 0;
   const q$ = id => document.getElementById(id);
   const isAdminUser = () => typeof currentUserRole !== 'undefined' && currentUserRole === 'Admin';
-  let settings = { clientId: '', senders: DEFAULT_SENDERS, keywords: 'zaad, edahab', subject: '', days: 3, auto: true };
+  let settings = { clientId: '', senders: DEFAULT_SENDERS, keywords: 'zaad, edahab', subject: '', ownNames: 'university cafeteria', defExpense: 'Other Expense', defDept: '', rules: [], days: 3, auto: true };
   let inbox = [];
   let token = null, tokenExp = 0, tokenClient = null, busy = false, started = false;
   let status = { kind: 'idle', msg: '' }, diagHtml = '', filter = 'todo';
@@ -18393,25 +18393,33 @@ refreshBiometricLoginButtonVisibility();
     } });
     hits.sort((a, b) => a.i - b.i); return hits[0] || null;
   }
+  const REF_RE = /(?:tix|tranid|txn|trx|transaction|reference|ref|receipt|tid)\.?\s*[:#=\-]?\s*((?=[A-Za-z0-9.]*[0-9])[A-Za-z0-9][A-Za-z0-9.]{3,30})/gi;
+  const isOwn = name => { const n = String(name || '').toLowerCase(); return !!n && String(settings.ownNames || '').toLowerCase().split(/[,;]+/).map(x => x.trim()).filter(Boolean).some(x => n.includes(x)); };
   function parseMessage(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     const r = RECEIVED.test(t), p = PAID.test(t);
-    const dir = INTERNAL.test(t) ? 'internal' : (r && p) ? 'unknown' : r ? 'received' : p ? 'paid' : 'unknown';
-    const a = findAmount(t);
+    let dir = INTERNAL.test(t) ? 'internal' : (r && p) ? 'unknown' : r ? 'received' : p ? 'paid' : 'unknown';
+    // The reference number often sits right before the amount ("Tix: 4668692275 SLSH6000"), so take it out before reading the amount.
+    REF_RE.lastIndex = 0; const rm = REF_RE.exec(t);
+    const a = findAmount(t.replace(REF_RE, ' '));
     const provider = /e-?dahab/i.test(t) ? 'edahab' : /zaad/i.test(t) ? 'zaad' : null;
-    const rm = /(?:tix|tranid|txn|trx|transaction|reference|ref|receipt|tid)\.?\s*[:#=\-]?\s*((?=[A-Za-z0-9.]*[0-9])[A-Za-z0-9][A-Za-z0-9.]{3,30})/i.exec(t);
     const nm = /(?:ka\s+heshay|u\s+dirtay)\s*:?\s*([^()\d:][^()]{1,60}?)\s*\(\s*([0-9]{4,12})\s*\)/i.exec(t);
+    const mer = /kusoo\s+dhawaaw\s+(.+?)\s+(?:tix|tranid)/i.exec(t);                    // merchant payments: "Kusoo dhawaaw SHOP NAME Tix: …"
+    const code = /u\s+dirtay\s*\(\s*([0-9]{4,12})\s*\)/i.exec(t);
     const pm = /(?:^|[^0-9])(?:\+?252|0)?(6[0-9]{8})(?![0-9])/.exec(t);
-    return { dir, provider, amount: a ? a.v : null, currency: a ? a.c : null,
+    const fm = /khidmadda\s+addeegga\s*:?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i.exec(t);       // service fee charged by eDahab
+    const party = nm ? nm[1].trim() : mer ? mer[1].trim() : null;
+    if (dir !== 'internal' && isOwn(party)) dir = 'internal';                            // moving money between your own accounts is not a payment
+    return { dir, provider, amount: a ? a.v : null, currency: a ? a.c : null, fee: fm && a && a.c === 'SLSH' ? Number(fm[1].replace(/,/g, '')) : 0,
       ref: rm ? rm[1].replace(/\.+$/, '').toUpperCase() : null,
-      party: nm ? nm[1].trim() : null, partyNo: nm ? nm[2] : (pm ? pm[1] : null) };
+      party, partyNo: nm ? nm[2] : code ? code[1] : (pm ? pm[1] : null) };
   }
 
   /* ---------------- storage (shared across devices) ---------------- */
   const rank = s => s === 'done' ? 3 : s === 'ignored' ? 2 : 1;
   function mergeInbox(remote, local) {
     const map = new Map();
-    [...remote, ...local].forEach(it => { const o = map.get(it.id); if (!o || rank(it.status) > rank(o.status)) map.set(it.id, it); });
+    [...remote, ...local].forEach(it => { const o = map.get(it.id); if (!o || rank(it.status) >= rank(o.status)) map.set(it.id, it); });
     return [...map.values()].sort((a, b) => num(b.ts) - num(a.ts));
   }
   async function loadAll() {
@@ -18478,12 +18486,15 @@ refreshBiometricLoginButtonVisibility();
         if (p.ref && inbox.some(i => i.ref === p.ref && i.provider === p.provider && i.status !== 'ignored')) { skipped++; continue; }
         const sim = (/\+?252[0-9]{9}/.exec(subj) || [''])[0];
         const it = { id: 'gm:' + m.id, status: 'new', dir: p.dir, provider: p.provider || 'zaad', amount: p.amount, currency: p.currency, ref: p.ref, party: p.party, partyNo: p.partyNo, sim, at, ts };
+        if (p.fee > 0) it.fee = p.fee;
         if (p.dir === 'unknown' || p.amount == null) it.raw = (text || subj).replace(/\s+/g, ' ').trim().slice(0, 240);
         inbox.unshift(it); added++;
       }
       await saveInbox();
       settings.lastSync = stamp(Date.now());
-      setStatus('ok', `Checked ${stamp(Date.now()).slice(11)} — ${added} new payment${added === 1 ? '' : 's'}` + (skipped ? `, ${skipped} other message${skipped === 1 ? '' : 's'} ignored` : '') + '.');
+      let autoMsg = '';
+      if (autoDevice() && rulePending().length) { const r = await postByRules(); if (r.n) autoMsg = ` Posted ${r.n} with saved rules.`; }
+      setStatus('ok', `Checked ${stamp(Date.now()).slice(11)} — ${added} new payment${added === 1 ? '' : 's'}` + (skipped ? `, ${skipped} other message${skipped === 1 ? '' : 's'} ignored` : '') + '.' + autoMsg);
     } catch (e) { setStatus('bad', e.message || 'Sync failed.'); }
     finally { busy = false; renderAll_mm(); }
   }
@@ -18554,6 +18565,54 @@ refreshBiometricLoginButtonVisibility();
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
   async function markDone(it, kind, ref) { it.status = 'done'; it.doneAs = { kind, ref, by: currentUser || '', on: stamp(Date.now()) }; await saveInbox(); }
 
+
+  /* ---------------- accounting: incoming = income, outgoing = expense ---------------- */
+  let seq = 0;
+  const jid = () => Date.now() + (seq++ % 1000);
+  const expenseAccounts = () => ACCOUNTS.filter(a => a.type === 'Expense' && a.name !== 'Salary Expense');
+  const incomeAccounts = () => ACCOUNTS.filter(a => a.type === 'Revenue' && a.name !== 'Credit Sales Revenue');
+  const autoDevice = () => { try { return localStorage.getItem('ubcafe_mm_autopost') === '1'; } catch (e) { return false; } };
+  async function postIncome(it, o) {
+    const je = { id: jid(), no: nextEntryNo(), date: it.at.slice(0, 10), desc: `${o.desc} (${o.wallet})${it.ref ? ' · Ref ' + it.ref : ''}`, department: o.dept || null, mobileMsgId: it.id,
+      lines: [{ account: o.wallet, debit: o.amount, credit: 0 }, { account: o.rev, debit: 0, credit: o.amount }] };
+    entries.push(je); await saveEntries(); return je;
+  }
+  async function postExpense(it, o) {
+    const fee = num(o.fee), lines = [{ account: o.exp, debit: o.amount, credit: 0 }];
+    if (fee > 0) lines.push({ account: o.feeAcct || o.exp, debit: fee, credit: 0 });
+    lines.push({ account: o.wallet, debit: 0, credit: o.amount + fee });
+    const je = { id: jid(), no: nextEntryNo(), date: it.at.slice(0, 10), desc: `${o.desc} (${o.wallet})${it.ref ? ' · Ref ' + it.ref : ''}`, department: o.dept || null, mobileMsgId: it.id, lines };
+    entries.push(je); await saveEntries(); return je;
+  }
+  const ruleKey = it => String(it.party || '').trim() || String(it.partyNo || '');
+  function ruleFor(it) {
+    const n = String(it.party || '').toLowerCase();
+    return (settings.rules || []).find(r => r.dir === it.dir && ((n && r.match && n.includes(String(r.match).toLowerCase())) || (it.partyNo && String(r.match) === String(it.partyNo))));
+  }
+  const rulePending = () => inbox.filter(i => i.status === 'new' && (i.dir === 'received' || i.dir === 'paid') && i.currency === 'SLSH' && i.amount > 0 && ruleFor(i));
+  async function postByRules() {
+    await ensureData();
+    let n = 0, total = 0;
+    for (const snap of rulePending().slice()) {
+      const it = find(snap.id); if (!it || it.status !== 'new') continue;
+      const r = ruleFor(it); if (!r) continue;
+      const prov = it.provider || 'zaad', wallet = walletName(prov);
+      if (it.dir === 'paid') { const je = await postExpense(it, { exp: r.account, wallet, dept: r.dept, amount: it.amount, fee: it.fee, desc: r.desc || ('Mobile payment' + (it.party ? ' to ' + it.party : '')) }); await markDone(it, 'expense', `JE #${je.no} (rule)`); }
+      else { const je = await postIncome(it, { rev: r.account, wallet, dept: r.dept, amount: it.amount, desc: r.desc || ('Mobile payment' + (it.party ? ' from ' + it.party : '')) }); await markDone(it, 'income', `JE #${je.no} (rule)`); }
+      n++; total += it.amount;
+    }
+    if (n) { try { window.renderAll(); } catch (e) {} }
+    return { n, total };
+  }
+  async function runRulesManually() {
+    const p = rulePending(); if (!p.length) return alert('No waiting payments match a saved rule yet. Record one payment and tick "Remember this payee" first.');
+    const paid = p.filter(i => i.dir === 'paid'), rec = p.filter(i => i.dir === 'received');
+    const sum = a => a.reduce((x, i) => x + i.amount, 0);
+    if (!confirm(`Post ${p.length} payment(s) using your saved rules?\n\nExpenses: ${paid.length} (${fmt(sum(paid))} Sl.sh)\nIncome: ${rec.length} (${fmt(sum(rec))} Sl.sh)`)) return;
+    const r = await postByRules(); setStatus('ok', `Posted ${r.n} payment(s) using saved rules.`);
+  }
+  async function deleteRule(id) { if (!isAdminUser()) return; settings.rules = (settings.rules || []).filter(r => r.id !== id); await saveSettings(); renderAll_mm(); }
+
   /* ---------------- actions ---------------- */
   let act = null;   // { id, kind }
   async function openAction(id, kind) {
@@ -18575,13 +18634,13 @@ refreshBiometricLoginButtonVisibility();
         + field('mmAmt', 'Amount (Sl.sh)', `<input type="number" id="mmAmt" min="0" step="1" value="${defAmt}">`)
         + field('mmAcct', 'Deposit into', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === acct)).join('')}</select>`);
     } else if (kind === 'income') {
-      const rev = ACCOUNTS.filter(a => a.type === 'Revenue' && a.name !== 'Credit Sales Revenue');
-      const deflt = PROVIDERS[prov].revenue, accts = await accountChoices();
-      body += field('mmRev', 'Income account', `<select id="mmRev">${rev.map(a => opt(a.name, a.name, a.name === 'Other Income' || (a.name === deflt && !rev.some(x => x.name === 'Other Income')))).join('')}</select>`)
+      const rev = incomeAccounts(), r0 = ruleFor(it), deflt = (r0 && r0.account) || PROVIDERS[prov].revenue, accts = await accountChoices();
+      body += field('mmRev', 'Income account', `<select id="mmRev">${rev.map(a => opt(a.name, a.name, a.name === deflt)).join('')}</select>`)
         + field('mmAcct', 'Deposit into', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`)
-        + field('mmDept', 'Department (optional)', `<select id="mmDept"><option value="">— none —</option>${DEPARTMENTS.map(d => opt(d, d)).join('')}</select>`)
+        + field('mmDept', 'Department (optional)', `<select id="mmDept"><option value="">— none —</option>${DEPARTMENTS.map(d => opt(d, d, d === ((r0 && r0.dept) || settings.defDept))).join('')}</select>`)
         + field('mmAmt', 'Amount (Sl.sh)', `<input type="number" id="mmAmt" min="0" step="1" value="${defAmt}">`)
-        + field('mmDesc', 'Description', `<input type="text" id="mmDesc" value="${esc('Mobile payment' + (it.party ? ' from ' + it.party : ''))}">`);
+        + field('mmDesc', 'Description', `<input type="text" id="mmDesc" value="${esc((r0 && r0.desc) || ('Mobile payment' + (it.party ? ' from ' + it.party : '')))}">`)
+        + (isAdminUser() && ruleKey(it) ? `<label style="font-size:13px;display:block;margin-top:6px;"><input type="checkbox" id="mmRemember"> Remember: always record money received from <b>${esc(ruleKey(it))}</b> this way</label>` : '');
     } else if (kind === 'bill') {
       const open = bills.filter(b => billBalance(b) > 0.005);
       if (!open.length) return alert('There are no unpaid vendor bills.');
@@ -18591,12 +18650,14 @@ refreshBiometricLoginButtonVisibility();
         + field('mmAmt', 'Amount (Sl.sh)', `<input type="number" id="mmAmt" min="0" step="1" value="${defAmt}">`)
         + field('mmAcct', 'Paid from', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`);
     } else if (kind === 'expense') {
-      const exp = ACCOUNTS.filter(a => a.type === 'Expense' && a.name !== 'Salary Expense'), accts = await accountChoices();
-      body += field('mmExp', 'Expense account', `<select id="mmExp">${exp.map(a => opt(a.name, a.name)).join('')}</select>`)
+      const exp = expenseAccounts(), r0 = ruleFor(it), deflt = (r0 && r0.account) || settings.defExpense || 'Other Expense', accts = await accountChoices();
+      body += field('mmExp', 'Expense account', `<select id="mmExp">${exp.map(a => opt(a.name, a.name, a.name === deflt)).join('')}</select>`)
         + field('mmAcct', 'Paid from', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`)
-        + field('mmDept', 'Department (optional)', `<select id="mmDept"><option value="">— none —</option>${DEPARTMENTS.map(d => opt(d, d)).join('')}</select>`)
+        + field('mmDept', 'Department (optional)', `<select id="mmDept"><option value="">— none —</option>${DEPARTMENTS.map(d => opt(d, d, d === ((r0 && r0.dept) || settings.defDept))).join('')}</select>`)
         + field('mmAmt', 'Amount (Sl.sh)', `<input type="number" id="mmAmt" min="0" step="1" value="${defAmt}">`)
-        + field('mmDesc', 'Description', `<input type="text" id="mmDesc" value="${esc('Mobile payment' + (it.party ? ' to ' + it.party : ''))}">`);
+        + field('mmFee', 'Service fee (Sl.sh) — also paid from the wallet', `<input type="number" id="mmFee" min="0" step="1" value="${it.fee || 0}">`)
+        + field('mmDesc', 'Description', `<input type="text" id="mmDesc" value="${esc((r0 && r0.desc) || ('Mobile payment' + (it.party ? ' to ' + it.party : '')))}">`)
+        + (isAdminUser() && ruleKey(it) ? `<label style="font-size:13px;display:block;margin-top:6px;"><input type="checkbox" id="mmRemember"> Remember: always record payments to <b>${esc(ruleKey(it))}</b> this way</label>` : '');
     } else if (kind === 'salary') {
       const emps = employees.filter(e => e.status === 'Active');
       if (!emps.length) return alert('There are no active employees.');
@@ -18631,9 +18692,10 @@ refreshBiometricLoginButtonVisibility();
         inv.payments.push({ date, amount, method, journalEntryId: je.id, mobileRef: it.ref || '', mobileMsgId: it.id }); await saveInvoices();
         await markDone(it, 'invoice', inv.invoiceNo);
       } else if (kind === 'income') {
-        const rev = q$('mmRev').value, method = q$('mmAcct').value, dept = q$('mmDept').value || null;
-        const je = { id: Date.now(), no: nextEntryNo(), date, desc: `${q$('mmDesc').value.trim() || 'Mobile payment'} (${method})${tag}`, department: dept, mobileMsgId: it.id, lines: [{ account: method, debit: amount, credit: 0 }, { account: rev, debit: 0, credit: amount }] };
-        entries.push(je); await saveEntries(); await markDone(it, 'income', `JE #${je.no}`);
+        const rev = q$('mmRev').value, method = q$('mmAcct').value, dept = q$('mmDept').value || null, desc = q$('mmDesc').value.trim() || 'Mobile payment';
+        const je = await postIncome(it, { rev, wallet: method, dept, amount, desc });
+        if (q$('mmRemember') && q$('mmRemember').checked) await saveRule(it, rev, dept, desc);
+        await markDone(it, 'income', `JE #${je.no}`);
       } else if (kind === 'bill') {
         const b = bills.find(x => String(x.id) === q$('mmBill').value);
         if (!b) return err('Pick a bill.');
@@ -18644,9 +18706,10 @@ refreshBiometricLoginButtonVisibility();
         b.payments.push({ date, amount, method, journalEntryId: je.id, mobileRef: it.ref || '', mobileMsgId: it.id }); await saveBills();
         await markDone(it, 'bill', b.billNo);
       } else if (kind === 'expense') {
-        const exp = q$('mmExp').value, method = q$('mmAcct').value, dept = q$('mmDept').value || null;
-        const je = { id: Date.now(), no: nextEntryNo(), date, desc: `${q$('mmDesc').value.trim() || 'Mobile payment'} (${method})${tag}`, department: dept, mobileMsgId: it.id, lines: [{ account: exp, debit: amount, credit: 0 }, { account: method, debit: 0, credit: amount }] };
-        entries.push(je); await saveEntries(); await markDone(it, 'expense', `JE #${je.no}`);
+        const exp = q$('mmExp').value, method = q$('mmAcct').value, dept = q$('mmDept').value || null, desc = q$('mmDesc').value.trim() || 'Mobile payment', fee = Math.max(0, parseFloat(q$('mmFee').value) || 0);
+        const je = await postExpense(it, { exp, wallet: method, dept, amount, fee, desc });
+        if (q$('mmRemember') && q$('mmRemember').checked) await saveRule(it, exp, dept, desc);
+        await markDone(it, 'expense', `JE #${je.no}`);
       } else if (kind === 'salary') {
         const emp = employees.find(e => String(e.id) === q$('mmEmp').value);
         if (!emp) return err('Pick an employee.');
@@ -18659,6 +18722,12 @@ refreshBiometricLoginButtonVisibility();
       renderAll_mm();
     } catch (e) { err('Could not save: ' + e.message); }
     finally { btn.disabled = false; }
+  }
+  async function saveRule(it, account, dept, desc) {
+    const key = ruleKey(it); if (!key) return;
+    settings.rules = (settings.rules || []).filter(r => !(r.dir === it.dir && String(r.match).toLowerCase() === key.toLowerCase()));
+    settings.rules.push({ id: 'r' + Date.now(), match: key, dir: it.dir, account, dept: dept || '', desc: desc || '' });
+    await saveSettings();
   }
   async function ignore(id) { const it = find(id); if (!it) return; it.status = 'ignored'; await saveInbox(); renderAll_mm(); }
   async function restore(id) { const it = find(id); if (!it || it.status !== 'ignored') return; it.status = 'new'; await saveInbox(); renderAll_mm(); }
@@ -18725,8 +18794,8 @@ refreshBiometricLoginButtonVisibility();
     const tab = (f, l) => `<button class="${filter === f ? 'primary' : 'secondary'}" data-mm-filter="${f}" style="padding:5px 12px;font-size:12.5px;">${l}</button>`;
     const acts = i => i.status === 'done' ? `<span class="hint">→ ${esc((i.doneAs || {}).kind || '')} ${esc((i.doneAs || {}).ref || '')}</span>` :
       i.status === 'ignored' ? `<button class="secondary" data-mm-restore="${esc(i.id)}">Undo</button>` :
-      (i.dir === 'received' ? `<button class="secondary" data-mm-act="invoice" data-id="${esc(i.id)}">Apply to invoice</button> <button class="secondary" data-mm-act="income" data-id="${esc(i.id)}">As income</button>`
-      : i.dir === 'paid' ? `<button class="secondary" data-mm-act="bill" data-id="${esc(i.id)}">Pay bill</button> <button class="secondary" data-mm-act="expense" data-id="${esc(i.id)}">As expense</button> <button class="secondary" data-mm-act="salary" data-id="${esc(i.id)}">Salary</button>`
+      (i.dir === 'received' ? `<button class="primary" data-mm-act="income" data-id="${esc(i.id)}">＋ Income</button> <button class="secondary" data-mm-act="invoice" data-id="${esc(i.id)}">Invoice</button>`
+      : i.dir === 'paid' ? `<button class="primary" data-mm-act="expense" data-id="${esc(i.id)}">－ Expense</button> <button class="secondary" data-mm-act="bill" data-id="${esc(i.id)}">Bill</button> <button class="secondary" data-mm-act="salary" data-id="${esc(i.id)}">Salary</button>`
       : `<button class="secondary" data-mm-setamt="${esc(i.id)}">Set amount</button>`) + ` <button class="del-entry" data-mm-ignore="${esc(i.id)}">Ignore</button>`;
     root.innerHTML = `
       ${location.protocol === 'file:' ? '<div class="msg show err">You opened this app as a file. Google sign-in only works from a web address.</div>' : ''}
@@ -18745,9 +18814,14 @@ refreshBiometricLoginButtonVisibility();
             <div class="field"><label>Forwarder email addresses</label><input id="mmSenders" value="${esc(settings.senders)}" ${admin ? '' : 'disabled'}></div>
             <div class="field"><label>Keep messages containing (any of)</label><input id="mmKeywords" value="${esc(settings.keywords)}" ${admin ? '' : 'disabled'}><div class="hint">Anything else is ignored and never stored.</div></div>
             <div class="field"><label>Subject must contain (optional)</label><input id="mmSubject" value="${esc(settings.subject)}" ${admin ? '' : 'disabled'} placeholder="e.g. +252657016363"><div class="hint">The SIM number is in the subject — use it to read only the shop's SIM.</div></div>
+            <div class="field"><label>Your own account names (ignored)</label><input id="mmOwn" value="${esc(settings.ownNames)}" ${admin ? '' : 'disabled'}><div class="hint">Money moved between your own accounts (e.g. "received from UNIVERSITY CAFETERIA…") is not a customer payment, so it is skipped. Separate names with commas.</div></div>
+            <div class="field"><label>Default expense account</label><select id="mmDefExp" ${admin ? '' : 'disabled'}>${expenseAccounts().map(a => opt(a.name, a.name, a.name === (settings.defExpense || 'Other Expense'))).join('')}</select></div>
             <div class="field"><label>Look back (days)</label><input id="mmDays" type="number" min="1" max="60" value="${esc(settings.days)}" ${admin ? '' : 'disabled'}></div>
           </div>
           <label style="font-size:13px;"><input type="checkbox" id="mmAuto" ${settings.auto ? 'checked' : ''} ${admin ? '' : 'disabled'}> Check automatically every 2 minutes while this page is open</label>
+          <label style="font-size:13px;display:block;margin-top:6px;"><input type="checkbox" id="mmAutoPost" ${autoDevice() ? 'checked' : ''}> Post automatically with saved rules on <b>this device</b> after each check <span class="hint">(turn this on for one device only, or payments could be posted twice)</span></label>
+          <div class="hint" style="margin-top:8px;"><b>Saved payee rules</b> — received money is posted as income, money paid out as an expense, to the account you chose:</div>
+          ${(settings.rules || []).length ? `<div class="table-scroll"><table><thead><tr><th>Payee</th><th>Direction</th><th>Account</th><th>Department</th><th></th></tr></thead><tbody>${settings.rules.map(r => `<tr><td>${esc(r.match)}</td><td>${r.dir === 'paid' ? '⬆ Paid out → expense' : '⬇ Received → income'}</td><td>${esc(r.account)}</td><td>${esc(r.dept || '—')}</td><td>${admin ? `<button class="del-entry" data-mm-delrule="${esc(r.id)}">Delete</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">None yet. When you record a payment, tick "Remember this payee".</div>'}
           ${admin ? '<div style="margin-top:10px;"><button class="primary" data-mm="save">💾 Save settings</button></div>' : '<div class="hint">Only an Admin can change these settings.</div>'}
           <ol class="mm-steps"><li>In Google Cloud Console create a project, enable the <b>Gmail API</b>, set up the consent screen (External, Testing) and add your Gmail as a <b>test user</b>.</li>
           <li>Create an <b>OAuth client ID</b> (Web application). Authorized JavaScript origin: <code>${esc(location.origin === 'null' ? '(open from a web address)' : location.origin)}</code></li>
@@ -18756,6 +18830,7 @@ refreshBiometricLoginButtonVisibility();
         </details>
       </div>
       <div class="voucher">
+        ${rulePending().length ? `<div class="mm-btns"><button class="primary" data-mm="rules">⚡ Post ${rulePending().length} with saved rules</button></div>` : ''}
         <div class="mm-btns">${tab('todo', `To do (${todo.length})`)} ${tab('received', 'Received')} ${tab('paid', 'Paid out')} ${tab('done', 'Done')} ${tab('ignored', 'Ignored')} ${tab('all', 'All')}</div>
         <div class="table-scroll"><table><thead><tr><th>When</th><th></th><th>Direction</th><th class="num">Amount</th><th>Reference</th><th>Other party</th><th>SIM</th><th></th></tr></thead><tbody>
         ${rows.length ? rows.map(i => `<tr><td>${esc(i.at)}</td><td>${esc((PROVIDERS[i.provider] || {}).label || '')}</td><td>${i.dir === 'received' ? '⬇ Received' : i.dir === 'paid' ? '⬆ Paid out' : '❓ Check'}</td>
@@ -18767,22 +18842,24 @@ refreshBiometricLoginButtonVisibility();
   function saveSettingsFromForm() {
     if (!isAdminUser()) return;
     settings.clientId = q$('mmClientId').value.trim(); settings.senders = q$('mmSenders').value.trim(); settings.keywords = q$('mmKeywords').value.trim();
-    settings.subject = q$('mmSubject').value.trim(); settings.days = Math.max(1, Math.min(60, parseInt(q$('mmDays').value, 10) || 3)); settings.auto = q$('mmAuto').checked;
+    settings.subject = q$('mmSubject').value.trim(); settings.ownNames = q$('mmOwn').value.trim(); settings.defExpense = q$('mmDefExp').value;
+    try { localStorage.setItem('ubcafe_mm_autopost', q$('mmAutoPost').checked ? '1' : '0'); } catch (e) {} settings.days = Math.max(1, Math.min(60, parseInt(q$('mmDays').value, 10) || 3)); settings.auto = q$('mmAuto').checked;
     saveSettings().then(() => setStatus('ok', 'Settings saved.'));
   }
 
   /* ---------------- wiring ---------------- */
   document.addEventListener('click', async ev => {
-    const t = ev.target.closest('[data-mm],[data-mm-filter],[data-mm-act],[data-mm-ignore],[data-mm-restore],[data-mm-setamt],[data-mm-pick]');
+    const t = ev.target.closest('[data-mm],[data-mm-filter],[data-mm-act],[data-mm-ignore],[data-mm-restore],[data-mm-setamt],[data-mm-pick],[data-mm-delrule]');
     if (!t) return;
     if (t.dataset.mmPick) { picked = picked === t.dataset.mmPick ? null : t.dataset.mmPick; pickedAuto = false; return renderPosPanel(); }
     if (t.dataset.mmFilter) { filter = t.dataset.mmFilter; return renderView(); }
     if (t.dataset.mmAct) return openAction(t.dataset.id, t.dataset.mmAct);
     if (t.dataset.mmIgnore) return ignore(t.dataset.mmIgnore);
     if (t.dataset.mmRestore) return restore(t.dataset.mmRestore);
+    if (t.dataset.mmDelrule) return deleteRule(t.dataset.mmDelrule);
     if (t.dataset.mmSetamt) return setAmount(t.dataset.mmSetamt);
     const a = t.dataset.mm;
-    if (a === 'connect') connect(); else if (a === 'sync') sync(); else if (a === 'disconnect') disconnect(); else if (a === 'diag') diagnose(); else if (a === 'save') saveSettingsFromForm();
+    if (a === 'connect') connect(); else if (a === 'sync') sync(); else if (a === 'disconnect') disconnect(); else if (a === 'diag') diagnose(); else if (a === 'save') saveSettingsFromForm(); else if (a === 'rules') runRulesManually();
   });
   q$('mmActionSave').addEventListener('click', saveAction);
   q$('mmActionCancel').addEventListener('click', closeAction);
@@ -18802,7 +18879,7 @@ refreshBiometricLoginButtonVisibility();
     setInterval(() => { if (settings.auto && connected() && document.visibilityState !== 'hidden') sync(); }, 120000);
   }
   window.renderMobileMoney = renderAll_mm;
-  window.__mm = { openAction, parseMessage, buildQuery, start, state: () => ({ token, picked, pickedAuto, inbox, settings }), setToken: t => { token = t; tokenExp = Date.now() + 3600000; }, sync, load: loadAll };
+  window.__mm = { openAction, runRulesManually, postByRules, parseMessage, buildQuery, start, state: () => ({ token, picked, pickedAuto, inbox, settings }), setToken: t => { token = t; tokenExp = Date.now() + 3600000; }, sync, load: loadAll };
 })();
 
 </script>
