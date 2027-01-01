@@ -864,6 +864,8 @@
 .mm-title { display:flex; justify-content:space-between; font-weight:700; font-size:13px; margin-bottom:6px; } .mm-state { font-weight:500; font-size:12px; color:var(--ink-soft); }
 .mm-row { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; padding:7px 10px; border:1px solid var(--paper-line,#e6dfcf); border-radius:8px; margin-top:6px; background:#fff; cursor:pointer; font-size:13px; }
 .mm-row small { color:var(--ink-soft); } .mm-row.match { border-color:#10b981; background:#ecfdf5; } .mm-row.picked { outline:2px solid var(--brass,#b8892b); }
+.mm-prevbox { margin-top:12px; }
+.mm-prev { width:100%; font-size:13px; border-collapse:collapse; } .mm-prev th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); border-bottom:1px solid var(--paper-line,#e6dfcf); padding:4px 6px; } .mm-prev td { padding:4px 6px; border-bottom:1px dotted var(--paper-line,#e6dfcf); } .mm-prev .num, .mm-prev th.num { text-align:right; font-variant-numeric:tabular-nums; } .mm-prev .tot td { font-weight:700; border-top:2px solid var(--ink,#222); border-bottom:0; }
 </style>
 </head>
 <body>
@@ -6055,8 +6057,9 @@ function renderTrial(){
     const t = totals[a.name];
     const bal = acctBalance(t, a);
     if(Math.abs(bal) < 0.005) return;
-    const d = a.normal==='debit' ? Math.max(bal,0) : 0;
-    const c = a.normal==='credit' ? Math.max(bal,0) : 0;
+    const net = t.debit - t.credit;   // + = debit balance, - = credit balance, whichever side the account normally sits on
+    const d = net > 0 ? net : 0;
+    const c = net < 0 ? -net : 0;
     debitSum += d; creditSum += c;
     html += `<tr><td><span class="stmt-acct-link" data-action="trial-acct-detail" data-account="${esc(a.name)}">${accountDisplayLabel(a.name)}</span></td><td class="num">${d?fmt(d):''}</td><td class="num">${c?fmt(c):''}</td></tr>`;
   });
@@ -18566,6 +18569,37 @@ refreshBiometricLoginButtonVisibility();
   async function markDone(it, kind, ref) { it.status = 'done'; it.doneAs = { kind, ref, by: currentUser || '', on: stamp(Date.now()) }; await saveInbox(); }
 
 
+
+  /* ---------------- accounts shown exactly as the General Ledger lists them ---------------- */
+  const TYPE_ORDER = ['Asset', 'Liability', 'Equity', 'Revenue', 'Expense'];
+  const TYPE_LABEL = { Asset: 'Assets', Liability: 'Liabilities', Equity: 'Equity', Revenue: 'Revenue / Income', Expense: 'Expenses' };
+  // Accounts that are the total of another list (invoices, bills, advances, payroll). Posting straight to them
+  // would put the ledger out of step with that list, so they are shown but must be handled on their own screens.
+  const CONTROL = { 'A/Rec': 'Invoices', 'A/Payable': 'Vendor Bills', 'Employee Advances': 'HR → Advances', 'Salary Payable': 'HR → Payroll' };
+  function ledgerOptions(selected) {
+    const types = [...TYPE_ORDER, ...[...new Set(ACCOUNTS.map(a => a.type))].filter(t => !TYPE_ORDER.includes(t))];
+    return types.map(t => {
+      const list = ACCOUNTS.filter(a => a.type === t); if (!list.length) return '';
+      return `<optgroup label="${esc(TYPE_LABEL[t] || t)}">${list.map(a => `<option value="${esc(a.name)}" ${a.name === selected ? 'selected' : ''}>${esc(accountDisplayLabel(a.name))}  ·  ${a.normal === 'debit' ? 'Dr' : 'Cr'}${CONTROL[a.name] ? '  (control account)' : ''}</option>`).join('')}</optgroup>`;
+    }).join('');
+  }
+  const accountProblem = (acct, wallet) => CONTROL[acct]
+    ? `"${acct}" is a control account — it has its own list (${CONTROL[acct]}). Use that screen (or the ${acct === 'A/Rec' ? 'Invoice' : acct === 'A/Payable' ? 'Bill' : 'Salary'} button here), otherwise the ledger and that list would disagree.`
+    : (acct === wallet ? 'The account must be different from the wallet the money moved through.' : '');
+  function renderPreview() {
+    const box = q$('mmPreview'); if (!box || !act) return;
+    const v = id => (q$(id) || {}).value, n = id => parseFloat(v(id)) || 0, lab = a => accountDisplayLabel(a);
+    let lines = [];
+    const amt = n('mmAmt');
+    if (act.kind === 'income') lines = [[v('mmAcct'), amt, 0], [v('mmRev'), 0, amt]];
+    else if (act.kind === 'expense') { const fee = Math.max(0, n('mmFee')); lines = [[v('mmExp'), amt, 0]]; if (fee) lines.push([v('mmExp') + ' (service fee)', fee, 0]); lines.push([v('mmAcct'), 0, amt + fee]); }
+    else if (act.kind === 'invoice') lines = [[v('mmAcct'), amt, 0], ['A/Rec', 0, amt]];
+    else if (act.kind === 'bill') lines = [['A/Payable', amt, 0], [v('mmAcct'), 0, amt]];
+    else if (act.kind === 'salary') lines = [['Salary Expense', amt, 0], [v('mmAcct'), 0, amt]];
+    const dr = lines.reduce((x, l) => x + l[1], 0), cr = lines.reduce((x, l) => x + l[2], 0);
+    box.innerHTML = `<table class="mm-prev"><thead><tr><th>Journal entry</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${lines.map(l => `<tr><td style="padding-left:${l[2] ? 28 : 6}px;">${esc(lab(String(l[0]).replace(' (service fee)', '')) + (String(l[0]).endsWith('(service fee)') ? ' (service fee)' : ''))}</td><td class="num">${l[1] ? fmt(l[1]) : ''}</td><td class="num">${l[2] ? fmt(l[2]) : ''}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="num">${fmt(dr)}</td><td class="num">${fmt(cr)}</td></tr></tbody></table>${act.kind === 'salary' ? '<div class="hint">Payroll may split this further if the employee has advances or deductions.</div>' : ''}`;
+  }
+
   /* ---------------- accounting: incoming = income, outgoing = expense ---------------- */
   let seq = 0;
   const jid = () => Date.now() + (seq++ % 1000);
@@ -18595,7 +18629,7 @@ refreshBiometricLoginButtonVisibility();
     let n = 0, total = 0;
     for (const snap of rulePending().slice()) {
       const it = find(snap.id); if (!it || it.status !== 'new') continue;
-      const r = ruleFor(it); if (!r) continue;
+      const r = ruleFor(it); if (!r || CONTROL[r.account]) continue;
       const prov = it.provider || 'zaad', wallet = walletName(prov);
       if (it.dir === 'paid') { const je = await postExpense(it, { exp: r.account, wallet, dept: r.dept, amount: it.amount, fee: it.fee, desc: r.desc || ('Mobile payment' + (it.party ? ' to ' + it.party : '')) }); await markDone(it, 'expense', `JE #${je.no} (rule)`); }
       else { const je = await postIncome(it, { rev: r.account, wallet, dept: r.dept, amount: it.amount, desc: r.desc || ('Mobile payment' + (it.party ? ' from ' + it.party : '')) }); await markDone(it, 'income', `JE #${je.no} (rule)`); }
@@ -18635,7 +18669,7 @@ refreshBiometricLoginButtonVisibility();
         + field('mmAcct', 'Deposit into', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === acct)).join('')}</select>`);
     } else if (kind === 'income') {
       const rev = incomeAccounts(), r0 = ruleFor(it), deflt = (r0 && r0.account) || PROVIDERS[prov].revenue, accts = await accountChoices();
-      body += field('mmRev', 'Income account', `<select id="mmRev">${rev.map(a => opt(a.name, a.name, a.name === deflt)).join('')}</select>`)
+      body += field('mmRev', 'Credit account — from the ledger (what the money is for)', `<select id="mmRev">${ledgerOptions(ACCOUNTS.some(a => a.name === deflt) ? deflt : PROVIDERS[prov].revenue)}</select>`)
         + field('mmAcct', 'Deposit into', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`)
         + field('mmDept', 'Department (optional)', `<select id="mmDept"><option value="">— none —</option>${DEPARTMENTS.map(d => opt(d, d, d === ((r0 && r0.dept) || settings.defDept))).join('')}</select>`)
         + field('mmAmt', 'Amount (Sl.sh)', `<input type="number" id="mmAmt" min="0" step="1" value="${defAmt}">`)
@@ -18651,7 +18685,7 @@ refreshBiometricLoginButtonVisibility();
         + field('mmAcct', 'Paid from', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`);
     } else if (kind === 'expense') {
       const exp = expenseAccounts(), r0 = ruleFor(it), deflt = (r0 && r0.account) || settings.defExpense || 'Other Expense', accts = await accountChoices();
-      body += field('mmExp', 'Expense account', `<select id="mmExp">${exp.map(a => opt(a.name, a.name, a.name === deflt)).join('')}</select>`)
+      body += field('mmExp', 'Debit account — from the ledger (what the money was spent on)', `<select id="mmExp">${ledgerOptions(ACCOUNTS.some(a => a.name === deflt) ? deflt : 'Other Expense')}</select>`)
         + field('mmAcct', 'Paid from', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`)
         + field('mmDept', 'Department (optional)', `<select id="mmDept"><option value="">— none —</option>${DEPARTMENTS.map(d => opt(d, d, d === ((r0 && r0.dept) || settings.defDept))).join('')}</select>`)
         + field('mmAmt', 'Amount (Sl.sh)', `<input type="number" id="mmAmt" min="0" step="1" value="${defAmt}">`)
@@ -18667,9 +18701,10 @@ refreshBiometricLoginButtonVisibility();
         + field('mmAcct', 'Paid from', `<select id="mmAcct">${accts.map(a => opt(a, accountDisplayLabel(a), a === walletName(prov))).join('')}</select>`)
         + field('mmPeriod', 'Pay period note', `<input type="text" id="mmPeriod" value="Mobile payment">`);
     }
+    body += '<div id="mmPreview" class="mm-prevbox"></div>';
     act = { id, kind };
     q$('mmActionTitle').textContent = title; q$('mmActionBody').innerHTML = body;
-    q$('mmActionMsg').className = 'msg'; q$('mmActionModal').classList.add('active');
+    q$('mmActionMsg').className = 'msg'; q$('mmActionModal').classList.add('active'); renderPreview();
   }
   function closeAction() { q$('mmActionModal').classList.remove('active'); act = null; }
   async function saveAction() {
@@ -18693,6 +18728,7 @@ refreshBiometricLoginButtonVisibility();
         await markDone(it, 'invoice', inv.invoiceNo);
       } else if (kind === 'income') {
         const rev = q$('mmRev').value, method = q$('mmAcct').value, dept = q$('mmDept').value || null, desc = q$('mmDesc').value.trim() || 'Mobile payment';
+        { const pr = accountProblem(rev, method); if (pr) return err(pr); }
         const je = await postIncome(it, { rev, wallet: method, dept, amount, desc });
         if (q$('mmRemember') && q$('mmRemember').checked) await saveRule(it, rev, dept, desc);
         await markDone(it, 'income', `JE #${je.no}`);
@@ -18707,6 +18743,7 @@ refreshBiometricLoginButtonVisibility();
         await markDone(it, 'bill', b.billNo);
       } else if (kind === 'expense') {
         const exp = q$('mmExp').value, method = q$('mmAcct').value, dept = q$('mmDept').value || null, desc = q$('mmDesc').value.trim() || 'Mobile payment', fee = Math.max(0, parseFloat(q$('mmFee').value) || 0);
+        { const pr = accountProblem(exp, method); if (pr) return err(pr); }
         const je = await postExpense(it, { exp, wallet: method, dept, amount, fee, desc });
         if (q$('mmRemember') && q$('mmRemember').checked) await saveRule(it, exp, dept, desc);
         await markDone(it, 'expense', `JE #${je.no}`);
@@ -18815,7 +18852,7 @@ refreshBiometricLoginButtonVisibility();
             <div class="field"><label>Keep messages containing (any of)</label><input id="mmKeywords" value="${esc(settings.keywords)}" ${admin ? '' : 'disabled'}><div class="hint">Anything else is ignored and never stored.</div></div>
             <div class="field"><label>Subject must contain (optional)</label><input id="mmSubject" value="${esc(settings.subject)}" ${admin ? '' : 'disabled'} placeholder="e.g. +252657016363"><div class="hint">The SIM number is in the subject — use it to read only the shop's SIM.</div></div>
             <div class="field"><label>Your own account names (ignored)</label><input id="mmOwn" value="${esc(settings.ownNames)}" ${admin ? '' : 'disabled'}><div class="hint">Money moved between your own accounts (e.g. "received from UNIVERSITY CAFETERIA…") is not a customer payment, so it is skipped. Separate names with commas.</div></div>
-            <div class="field"><label>Default expense account</label><select id="mmDefExp" ${admin ? '' : 'disabled'}>${expenseAccounts().map(a => opt(a.name, a.name, a.name === (settings.defExpense || 'Other Expense'))).join('')}</select></div>
+            <div class="field"><label>Default expense account</label><select id="mmDefExp" ${admin ? '' : 'disabled'}>${ledgerOptions(settings.defExpense || 'Other Expense')}</select></div>
             <div class="field"><label>Look back (days)</label><input id="mmDays" type="number" min="1" max="60" value="${esc(settings.days)}" ${admin ? '' : 'disabled'}></div>
           </div>
           <label style="font-size:13px;"><input type="checkbox" id="mmAuto" ${settings.auto ? 'checked' : ''} ${admin ? '' : 'disabled'}> Check automatically every 2 minutes while this page is open</label>
@@ -18861,6 +18898,7 @@ refreshBiometricLoginButtonVisibility();
     const a = t.dataset.mm;
     if (a === 'connect') connect(); else if (a === 'sync') sync(); else if (a === 'disconnect') disconnect(); else if (a === 'diag') diagnose(); else if (a === 'save') saveSettingsFromForm(); else if (a === 'rules') runRulesManually();
   });
+  q$('mmActionBody').addEventListener('input', renderPreview); q$('mmActionBody').addEventListener('change', renderPreview);
   q$('mmActionSave').addEventListener('click', saveAction);
   q$('mmActionCancel').addEventListener('click', closeAction);
   const revType = q$('posRevenueType'); if (revType) revType.addEventListener('change', renderPosPanel);
