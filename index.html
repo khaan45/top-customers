@@ -2230,16 +2230,34 @@
           </div>
           <div class="voucher-row">
             <div class="field">
-              <label for="invDepartment">Department</label>
+              <label for="invDepartment">Department <span style="font-weight:400;color:var(--ink-soft);">(optional)</span></label>
               <select id="invDepartment"></select>
             </div>
           </div>
 
-          <div class="lines-head" style="grid-template-columns: 1fr 1.8fr .7fr 1fr 1fr 32px;">
-            <div>Date</div><div>Description</div><div>Qty</div><div>Unit Price</div><div>Line Total</div><div></div>
+          <!-- Lump-sum invoice (default): one description and one amount -->
+          <div id="invLumpBlock">
+            <div class="voucher-row">
+              <div class="field" style="flex:2;">
+                <label for="invLumpDesc">Description</label>
+                <input type="text" id="invLumpDesc" placeholder="e.g. Catering for graduation event — lump sum">
+              </div>
+              <div class="field">
+                <label for="invLumpAmount">Amount — lump sum (Sl.sh)</label>
+                <input type="number" id="invLumpAmount" min="0" step="1" placeholder="0">
+              </div>
+            </div>
+            <div class="hint">A lump-sum invoice bills the customer one total, not tied to particular items or a department. <a href="#" id="invItemiseLink">List separate items instead</a></div>
           </div>
-          <div id="invLinesContainer"></div>
-          <button class="add-line" id="addInvLineBtn">+ Add line</button>
+          <!-- Optional: itemised lines -->
+          <div id="invItemBlock" style="display:none;">
+            <div class="lines-head" style="grid-template-columns: 1fr 1.8fr .7fr 1fr 1fr 32px;">
+              <div>Date</div><div>Description</div><div>Qty</div><div>Unit Price</div><div>Line Total</div><div></div>
+            </div>
+            <div id="invLinesContainer"></div>
+            <button class="add-line" id="addInvLineBtn">+ Add line</button>
+            <div class="hint" style="margin-top:8px;"><a href="#" id="invLumpLink">Back to a single lump-sum amount</a></div>
+          </div>
 
           <div class="voucher-row" style="margin-top:14px;">
             <div class="field">
@@ -5011,7 +5029,9 @@ async function saveDepartments(){
 
 function populateDepartmentDropdown(sel){
   if(!sel) return;
-  sel.innerHTML = DEPARTMENTS.map(d=>`<option value="${d}">${d}</option>`).join('');
+  // The invoice form's department is optional, so it gets a "none" choice (and starts on it).
+  const blank = sel.id === 'invDepartment' ? '<option value="">— None (general invoice) —</option>' : '';
+  sel.innerHTML = blank + DEPARTMENTS.map(d=>`<option value="${d}">${d}</option>`).join('');
 }
 // preserveMap: optional {oldName: newName} to carry a dropdown's current
 // selection through a rename instead of resetting it to the first option.
@@ -8936,18 +8956,33 @@ function invLineDesc(row){
 
 function updateInvoiceTotal(){
   let total = 0;
-  $$('#invLinesContainer .line-row').forEach(row=>{
-    const qty = parseFloat(row.querySelector('.il-qty').value)||0;
-    const price = parseFloat(row.querySelector('.il-price').value)||0;
-    const lineTotal = qty*price;
-    row.querySelector('.il-total').textContent = fmt(lineTotal);
-    total += lineTotal;
-  });
+  if(invMode === 'lump'){
+    total = parseFloat($('#invLumpAmount').value)||0;
+  }else{
+    $$('#invLinesContainer .line-row').forEach(row=>{
+      const qty = parseFloat(row.querySelector('.il-qty').value)||0;
+      const price = parseFloat(row.querySelector('.il-price').value)||0;
+      const lineTotal = qty*price;
+      row.querySelector('.il-total').textContent = fmt(lineTotal);
+      total += lineTotal;
+    });
+  }
   $('#invTotal').textContent = fmt(total);
   const tax = parseFloat($('#invTax').value)||0;
   $('#invGrandTotal').textContent = fmt(total + tax);
   return total;
 }
+// Invoices are lump-sum by default; "itemise" is an optional extra for anyone who wants separate lines.
+let invMode = 'lump';
+function setInvMode(mode){
+  invMode = mode;
+  $('#invLumpBlock').style.display = mode === 'lump' ? '' : 'none';
+  $('#invItemBlock').style.display = mode === 'lump' ? 'none' : '';
+  updateInvoiceTotal();
+}
+$('#invLumpAmount').addEventListener('input', updateInvoiceTotal);
+$('#invItemiseLink').addEventListener('click', e=>{ e.preventDefault(); if(!$$('#invLinesContainer .line-row').length) addInvLine(); setInvMode('items'); });
+$('#invLumpLink').addEventListener('click', e=>{ e.preventDefault(); setInvMode('lump'); });
 $('#invTax').addEventListener('input', updateInvoiceTotal);
 
 let editingInvoiceId = null;
@@ -8962,7 +8997,11 @@ function resetInvoiceForm(){
   $('#invDueDate').value = '';
   $('#invTax').value = 0;
   populateDepartmentDropdown($('#invDepartment'));
+  $('#invDepartment').value = '';
+  $('#invLumpDesc').value = '';
+  $('#invLumpAmount').value = '';
   addInvLine();
+  setInvMode('lump');
   $('#invMsg').className = 'msg';
   $('#createInvoiceBtn').textContent = 'Create Invoice & Post to Ledger';
 }
@@ -8985,7 +9024,7 @@ function loadInvoiceForEdit(invoiceId){
   $('#invDueDate').value = inv.dueDate;
   $('#invTax').value = inv.tax || 0;
   populateDepartmentDropdown($('#invDepartment'));
-  $('#invDepartment').value = inv.department || DEPARTMENTS[0];
+  $('#invDepartment').value = inv.department || '';
 
   $('#invLinesContainer').innerHTML = '';
   inv.items.forEach(it=>{
@@ -9006,6 +9045,14 @@ function loadInvoiceForEdit(invoiceId){
     row.querySelector('.il-qty').value = it.qty;
     row.querySelector('.il-price').value = it.unitPrice;
   });
+  // One line of quantity 1 is a lump-sum invoice; anything else opens in the itemised view so no detail is lost.
+  if(inv.items.length === 1 && Number(inv.items[0].qty) === 1){
+    $('#invLumpDesc').value = inv.items[0].desc;
+    $('#invLumpAmount').value = inv.items[0].unitPrice;
+    setInvMode('lump');
+  }else{
+    setInvMode('items');
+  }
   updateInvoiceTotal();
 
   $('#createInvoiceBtn').textContent = `Update ${inv.invoiceNo} & Repost to Ledger`;
@@ -9030,21 +9077,28 @@ $('#createInvoiceBtn').addEventListener('click', async ()=>{
     const customer = customers.find(c=>c.id===customerId);
     if(!customer){ msg.textContent='Pick a customer.'; msg.className='msg show err'; return; }
 
-    const items = $$('#invLinesContainer .line-row').map(row=>({
-      date: row.querySelector('.il-date').value || $('#invDate').value || todayStr(),
-      desc: invLineDesc(row),
-      qty: parseFloat(row.querySelector('.il-qty').value)||0,
-      unitPrice: parseFloat(row.querySelector('.il-price').value)||0
-    })).filter(it=>it.desc && it.qty>0 && it.unitPrice>0);
-
-    if(items.length===0){ msg.textContent='Add at least one line item — each needs a description, quantity, and unit price.'; msg.className='msg show err'; return; }
+    let items;
+    if(invMode === 'lump'){
+      const lumpDesc = $('#invLumpDesc').value.trim();
+      const lumpAmount = parseFloat($('#invLumpAmount').value)||0;
+      if(!lumpDesc || !(lumpAmount > 0)){ msg.textContent='Enter a description and the lump-sum amount.'; msg.className='msg show err'; return; }
+      items = [{ date: $('#invDate').value || todayStr(), desc: lumpDesc, qty: 1, unitPrice: lumpAmount }];
+    }else{
+      items = $$('#invLinesContainer .line-row').map(row=>({
+        date: row.querySelector('.il-date').value || $('#invDate').value || todayStr(),
+        desc: invLineDesc(row),
+        qty: parseFloat(row.querySelector('.il-qty').value)||0,
+        unitPrice: parseFloat(row.querySelector('.il-price').value)||0
+      })).filter(it=>it.desc && it.qty>0 && it.unitPrice>0);
+      if(items.length===0){ msg.textContent='Add at least one line item — each needs a description, quantity, and unit price.'; msg.className='msg show err'; return; }
+    }
     const total = items.reduce((s,it)=>s+it.qty*it.unitPrice, 0);
     const tax = parseFloat($('#invTax').value)||0;
     const grandTotal = total + tax;
     const invoiceDate = $('#invDate').value || todayStr();
     const dueDate = $('#invDueDate').value || invoiceDate;
     const invoiceNo = $('#invNumber').value || nextInvoiceNumber();
-    const department = $('#invDepartment').value || DEPARTMENTS[0];
+    const department = $('#invDepartment').value || null;   // optional: a lump-sum invoice needn't belong to a department
 
     if(!isPlausibleDate(invoiceDate)){ msg.textContent = plausibleDateWarning('Invoice Date', invoiceDate); msg.className='msg show err'; return; }
     if(!isPlausibleDate(dueDate)){ msg.textContent = plausibleDateWarning('Due Date', dueDate); msg.className='msg show err'; return; }
@@ -10972,11 +11026,26 @@ async function loadPendingCustomers(){
 async function savePendingCustomers(){ await storageSet(PENDING_CUSTOMERS_KEY, JSON.stringify(pendingCustomers), true); }
 
 /* ---------------- Vendors ---------------- */
+let editingVendorId = null;
 function clearVendorForm(){
+  editingVendorId = null;
   $('#vndName').value = '';
   $('#vndPhone').value = '';
   $('#vndAddress').value = '';
   $('#vndMsg').className = 'msg';
+  $('#saveVndBtn').textContent = 'Save Vendor';
+}
+function loadVendorForEdit(id){
+  const v = vendors.find(x=>x.id===id); if(!v) return;
+  editingVendorId = id;
+  $('#vndName').value = v.name || '';
+  $('#vndPhone').value = v.phone || '';
+  $('#vndAddress').value = v.address || '';
+  $('#saveVndBtn').textContent = 'Update Vendor';
+  $('#vndMsg').textContent = `Editing ${v.name}. Change the details and click Update Vendor, or Clear to cancel.`;
+  $('#vndMsg').className = 'msg show ok';
+  $('#vndName').focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function renderVendorsTable(){
@@ -10990,17 +11059,21 @@ function renderVendorsTable(){
     return;
   }
   if(filtered.length===0){
-    $('#vendorsTable').innerHTML = `<div class="empty">No vendors match "${q}".</div>`;
+    $('#vendorsTable').innerHTML = `<div class="empty">No vendors match "${esc(q)}".</div>`;
     return;
   }
   let html = `<table><thead><tr><th>Name</th><th>Phone</th><th>Address / Supplies</th><th></th></tr></thead><tbody>`;
   filtered.forEach(v=>{
     html += `<tr><td>${esc(v.name)}</td><td>${esc(v.phone ||'')}</td><td>${esc(v.address ||'')}</td>
-      <td><button class="del-entry" data-id="${v.id}">Remove</button></td></tr>`;
+      <td><div class="actions-cell"><button class="del-entry" data-action="edit" data-id="${v.id}">Edit</button>
+      <button class="del-entry" data-action="remove" data-id="${v.id}">Remove</button></div></td></tr>`;
   });
   html += '</tbody></table>';
   $('#vendorsTable').innerHTML = html;
-  $$('#vendorsTable .del-entry').forEach(btn=>{
+  $$('#vendorsTable .del-entry[data-action="edit"]').forEach(btn=>{
+    btn.addEventListener('click', ()=> loadVendorForEdit(Number(btn.dataset.id)));
+  });
+  $$('#vendorsTable .del-entry[data-action="remove"]').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
       const id = Number(btn.dataset.id);
       const inUse = bills.some(b=>b.vendorId===id);
@@ -11021,13 +11094,44 @@ $('#saveVndBtn').addEventListener('click', async ()=>{
   const name = $('#vndName').value.trim();
   const msg = $('#vndMsg');
   if(!name){ msg.textContent='Vendor name is required.'; msg.className='msg show err'; return; }
-  vendors.push({ id: Date.now(), name, phone: $('#vndPhone').value.trim(), address: $('#vndAddress').value.trim() });
-  await saveVendors();
-  msg.textContent = 'Vendor saved.';
-  msg.className = 'msg show ok';
-  clearVendorForm();
+  const phone = $('#vndPhone').value.trim(), address = $('#vndAddress').value.trim();
+  if(vendors.some(v => v.id !== editingVendorId && v.name.trim().toLowerCase() === name.toLowerCase())){
+    msg.textContent = `A vendor named "${name}" already exists.`; msg.className = 'msg show err'; return;
+  }
+  if(editingVendorId){
+    const v = vendors.find(x=>x.id===editingVendorId);
+    if(!v){ msg.textContent = 'That vendor no longer exists.'; msg.className = 'msg show err'; return; }
+    const oldName = v.name;
+    v.name = name; v.phone = phone; v.address = address;
+    await saveVendors();
+    // The name is also copied onto bills, purchase orders and pending bills, so keep those in step.
+    if(oldName !== name){
+      let touched = false;
+      bills.forEach(b=>{ if(b.vendorId===v.id){ b.vendorName = name; touched = true; } });
+      if(touched) await saveBills();
+      let poTouched = false;
+      purchaseOrders.forEach(p=>{ if(p.vendorId===v.id){ p.vendorName = name; poTouched = true; } });
+      if(poTouched) await savePOs();
+      let pbTouched = false;
+      pendingBills.forEach(p=>{ if(p.vendorId===v.id){ p.vendorName = name; pbTouched = true; } });
+      if(pbTouched) await savePendingBills();
+    }
+    msg.textContent = `${name} updated.`;
+    msg.className = 'msg show ok';
+    editingVendorId = null;
+    $('#vndName').value = ''; $('#vndPhone').value = ''; $('#vndAddress').value = '';
+    $('#saveVndBtn').textContent = 'Save Vendor';
+  }else{
+    vendors.push({ id: Date.now(), name, phone, address });
+    await saveVendors();
+    msg.textContent = 'Vendor saved.';
+    msg.className = 'msg show ok';
+    clearVendorForm();
+    msg.textContent = 'Vendor saved.'; msg.className = 'msg show ok';
+  }
   renderVendorsTable();
   populateBillVendorDropdown();
+  try{ renderBillsTable(); }catch(e){}
 });
 $('#clearVndBtn').addEventListener('click', clearVendorForm);
 
