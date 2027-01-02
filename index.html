@@ -8674,11 +8674,26 @@ async function loadInvoices(){
 async function saveInvoices(){ await storageSet(INVOICES_KEY, JSON.stringify(invoices), true); }
 
 /* ---------------- Customers ---------------- */
+let editingCustomerId = null;
 function clearCustomerForm(){
+  editingCustomerId = null;
   $('#custName').value = '';
   $('#custPhone').value = '';
   $('#custAddress').value = '';
   $('#custMsg').className = 'msg';
+  $('#saveCustBtn').textContent = 'Save Customer';
+}
+function loadCustomerForEdit(id){
+  const c = customers.find(x=>x.id===id); if(!c) return;
+  editingCustomerId = id;
+  $('#custName').value = c.name || '';
+  $('#custPhone').value = c.phone || '';
+  $('#custAddress').value = c.address || '';
+  $('#saveCustBtn').textContent = 'Update Customer';
+  $('#custMsg').textContent = `Editing ${c.name}. Change the details and click Update Customer, or Clear to cancel.`;
+  $('#custMsg').className = 'msg show ok';
+  $('#custName').focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function renderCustomersTable(){
@@ -8692,13 +8707,14 @@ function renderCustomersTable(){
     return;
   }
   if(filtered.length===0){
-    $('#customersTable').innerHTML = `<div class="empty">No customers match "${q}".</div>`;
+    $('#customersTable').innerHTML = `<div class="empty">No customers match "${esc(q)}".</div>`;
     return;
   }
   let html = `<table><thead><tr><th>Name</th><th>Phone</th><th>Address / Department</th><th></th></tr></thead><tbody>`;
   filtered.forEach(c=>{
     html += `<tr><td>${esc(c.name)}</td><td>${esc(c.phone ||'')}</td><td>${esc(c.address ||'')}</td>
       <td><div class="actions-cell">
+        <button class="del-entry" data-action="edit" data-id="${c.id}">✏️ Edit</button>
         <button class="del-entry" data-action="statement" data-id="${c.id}">📄 Statement</button>
         <button class="del-entry" data-action="trackrecord" data-id="${c.id}">📊 Track Record</button>
         <button class="del-entry" data-action="remove" data-id="${c.id}">Remove</button>
@@ -8706,6 +8722,9 @@ function renderCustomersTable(){
   });
   html += '</tbody></table>';
   $('#customersTable').innerHTML = html;
+  $$('#customersTable .del-entry[data-action="edit"]').forEach(btn=>{
+    btn.addEventListener('click', ()=> loadCustomerForEdit(Number(btn.dataset.id)));
+  });
   $$('#customersTable .del-entry[data-action="statement"]').forEach(btn=>{
     btn.addEventListener('click', ()=> openCustomerStatementModal(Number(btn.dataset.id)));
   });
@@ -8731,15 +8750,49 @@ function renderCustomersTable(){
 
 $('#saveCustBtn').addEventListener('click', async ()=>{
   const name = $('#custName').value.trim();
+  const phone = $('#custPhone').value.trim(), address = $('#custAddress').value.trim();
   const msg = $('#custMsg');
   if(!name){ msg.textContent='Customer name is required.'; msg.className='msg show err'; return; }
-  customers.push({ id: Date.now(), name, phone: $('#custPhone').value.trim(), address: $('#custAddress').value.trim() });
-  await saveCustomers();
-  msg.textContent = 'Customer saved.';
-  msg.className = 'msg show ok';
-  clearCustomerForm();
+
+  if(editingCustomerId){
+    const c = customers.find(x=>x.id===editingCustomerId);
+    if(!c){ msg.textContent = 'That customer no longer exists.'; msg.className = 'msg show err'; return; }
+    if(customers.some(x => x.id !== c.id && (x.name||'').trim().toLowerCase() === name.toLowerCase())){
+      msg.textContent = `Another customer is already named "${name}".`; msg.className = 'msg show err'; return;
+    }
+    const oldName = c.name;
+    c.name = name; c.phone = phone; c.address = address;
+    await saveCustomers();
+
+    // The name is also stored on this customer's invoices, credit sales and orders. Keep them in step so
+    // documents, statements and the Track Record all show the new name.
+    if(oldName !== name){
+      await Promise.all([loadInvoices(), loadEntries(), loadSaleRequests()]);
+      let inv = false, ent = false, req = false;
+      invoices.forEach(i=>{ if(i.customerId===c.id){ i.customerName = name; inv = true; } });
+      entries.forEach(e=>{
+        if(e.posCustomerId===c.id || (!e.posCustomerId && e.posCustomerName===oldName)){ if(e.posCustomerName !== name){ e.posCustomerName = name; ent = true; } }
+      });
+      saleRequests.forEach(r=>{ if(r.customerId===c.id){ r.customerName = name; req = true; } });
+      if(inv) await saveInvoices();
+      if(ent) await saveEntries();
+      if(req) await saveSaleRequests();
+    }
+    msg.textContent = `${name} updated.`;
+    msg.className = 'msg show ok';
+    editingCustomerId = null;
+    $('#custName').value = ''; $('#custPhone').value = ''; $('#custAddress').value = '';
+    $('#saveCustBtn').textContent = 'Save Customer';
+  }else{
+    customers.push({ id: Date.now(), name, phone, address });
+    await saveCustomers();
+    clearCustomerForm();
+    msg.textContent = 'Customer saved.';
+    msg.className = 'msg show ok';
+  }
   renderCustomersTable();
   populateInvoiceCustomerDropdown();
+  try{ if(typeof renderInvoicesTable === 'function') renderInvoicesTable(); }catch(e){}
 });
 $('#clearCustBtn').addEventListener('click', clearCustomerForm);
 
